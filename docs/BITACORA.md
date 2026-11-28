@@ -351,3 +351,11 @@ tocar la PC. Primer uso: c02 de 2026-10-andres2 (t01-t05).
 
 Aprendido: una tarjeta con lista reserva su alto desde el primer fotograma; colocar las tarjetas
 en y≈250-400 (sobre el hombro) y los paneles anchos en y≈1040 (bajo la cara, sobre subtítulos).
+
+## 2026-11-28 · Clips con `tramos` (cortes + gráficos en un mismo render)
+
+Primer video de marca personal (`2026-11-wsp-carlos`): un solo vertical con silencios cortados,
+subtítulos arriba y un panel de webs por rubro. `cortes.json` cortaba pero no ponía gráficos y
+`clips.json` ponía gráficos pero no cortaba. Ahora un clip acepta `tramos` (ver ESQUEMAS).
+Al probarlo salió a 25 fps: el `concat` deja la cadencia sin declarar, se fuerza `fps` del original.
+

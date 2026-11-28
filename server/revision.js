@@ -7,6 +7,7 @@ import { dirProyecto } from './config.js'
 import { leerJson } from './util.js'
 import { leerMeta } from './proyectos.js'
 import { leerPlanGraficos, faltanRecursos, htmlDe } from './graficos.js'
+import { lineaDelClip } from './clips.js'
 
 const cierraFrase = (p) => /[.?!]["»)]?$/.test(String(p).trim())
 
@@ -89,8 +90,11 @@ export function revisar (slug, entrega) {
         'el gráfico se omitirá al renderizar')
     }
     const dur = g.datos?.duracion
-    if (typeof dur === 'number' && Math.abs(dur - (g.out - g.in)) > 0.1) {
-      anota('aviso', donde, `datos.duracion es ${dur} pero la ventana dura ${(g.out - g.in).toFixed(2)}`,
+    // Con tramos, la ventana es la que queda despues de los cortes.
+    const lc = lineaDelClip(c)
+    const ventana = lc.aClip(g.out, { ajustar: true }) - lc.aClip(g.in, { ajustar: true })
+    if (typeof dur === 'number' && Math.abs(dur - ventana) > 0.1) {
+      anota('aviso', donde, `datos.duracion es ${dur} pero la ventana dura ${ventana.toFixed(2)}`,
         'la animación no cuadrará con el plano')
     }
     // Los insertos tapan la franja: un b-roll debajo no se veria.

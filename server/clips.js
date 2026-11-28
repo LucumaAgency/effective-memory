@@ -190,6 +190,56 @@ function filtroEncuadre (enc, clip, ancho, alto) {
 const claveDe = (entrega, id) => `${entrega}__${id}`
 
 /**
+ * "tramos": partes del clip que SE QUEDAN, en coordenadas del original. Sirve
+ * para cortar silencios o una toma repetida sin salir del clip, y asi poder
+ * tener cortes y graficos en el mismo render.
+ *
+ *   { "id": "c01", "in": 0.4, "out": 54.2,
+ *     "tramos": [ { "in": 0.4, "out": 6.8 }, { "in": 7.2, "out": 11.1 } ] }
+ *
+ * Devuelve una funcion que lleva un tiempo del original al del clip
+ * renderizado (null si ese instante se elimino) y la duracion final. Sin
+ * tramos es la resta de siempre.
+ */
+export function lineaDelClip (clip) {
+  const tramos = (clip.tramos || [])
+    .map(x => ({ in: Math.max(clip.in, Number(x.in)), out: Math.min(clip.out, Number(x.out)) }))
+    .filter(x => x.out > x.in)
+    .sort((a, b) => a.in - b.in)
+  if (!tramos.length) {
+    return { tramos: null, duracion: clip.out - clip.in, aClip: (t) => +(t - clip.in).toFixed(3) }
+  }
+  let acc = 0
+  const mapa = tramos.map(x => { const m = { ...x, desde: acc }; acc += x.out - x.in; return m })
+  const aClip = (t, { ajustar = false } = {}) => {
+    for (const m of mapa) if (t >= m.in && t <= m.out) return +(m.desde + t - m.in).toFixed(3)
+    if (!ajustar) return null
+    // Un instante eliminado se lleva al inicio del tramo siguiente (o al final).
+    const sig = mapa.find(m => m.in > t)
+    return +(sig ? sig.desde : acc).toFixed(3)
+  }
+  return { tramos, duracion: acc, aClip }
+}
+
+/**
+ * La transcripcion con las palabras de los tramos ya en el tiempo del clip.
+ * Asi un subtitulo nunca muestra palabras que se cortaron.
+ */
+function transcriptDelClip (transcript, linea) {
+  const palabras = []
+  for (const s of transcript.segmentos || []) {
+    for (const w of s.palabras || []) {
+      const medio = (w.in + w.out) / 2
+      const t = linea.aClip(medio)
+      if (t === null) continue
+      const a = linea.aClip(w.in, { ajustar: true }); const b = linea.aClip(w.out, { ajustar: true })
+      palabras.push({ ...w, in: Math.min(a, t), out: Math.max(b, t) })
+    }
+  }
+  return { segmentos: [{ id: 0, in: 0, out: linea.duracion, palabras }] }
+}
+
+/**
  * Insertos de reaccion: durante esas ventanas la pantalla pasa a la vista
  * apilada de siempre, el que habla arriba y el otro abajo. Es el plano de
  * reaccion de toda la vida, sin salir del mismo archivo de video.
@@ -259,9 +309,13 @@ async function renderizarUno (slug, plan, clip, transcript, meta, entrega, avisa
   // "subtitulos": false en el plan (o en un clip suelto) los desactiva.
   const conSubtitulos = (clip.subtitulos ?? plan.subtitulos) !== false
   const ass = path.join(dir, `${clave}.ass`)
+  const linea = lineaDelClip(clip)
   if (conSubtitulos) {
-    const { texto } = generarAss(transcript, {
-      desde: clip.in, hasta: clip.out, ancho, alto, origen: clip.in,
+    const { texto } = generarAss(linea.tramos ? transcriptDelClip(transcript, linea) : transcript, {
+      ...(linea.tramos
+        ? { desde: 0, hasta: linea.duracion, origen: 0 }
+        : { desde: clip.in, hasta: clip.out, origen: clip.in }),
+      ancho, alto,
       estilo: { ...(plan.estilo || {}), ...(clip.estilo || {}) },
       correcciones: correccionesDe(slug, plan),
       // Mientras se ven las dos camaras, el subtitulo se va a la costura.
@@ -284,7 +338,30 @@ async function renderizarUno (slug, plan, clip, transcript, meta, entrega, avisa
   const nRamas = nBase + (hayInsertos ? 2 : 0)
   const ramas = Array.from({ length: nRamas }, (_, i) => `r${i}`)
 
-  let cadena = `[0:v]split=${nRamas}${ramas.map(x => `[${x}]`).join('')};`
+  // Con tramos, primero se pegan los pedazos que se quedan y todo lo demas
+  // trabaja sobre ese flujo ya cortado.
+  let cadena = ''
+  let entradaVideo = '0:v'
+  let salidaAudio = '0:a?'
+  if (linea.tramos) {
+    const fundido = Math.max(0, Math.min(plan.crossfade ?? 0.03, 0.2))
+    linea.tramos.forEach((x, i) => {
+      const a = (x.in - clip.in).toFixed(3); const b = (x.out - clip.in).toFixed(3)
+      const d = x.out - x.in
+      const fades = fundido > 0
+        ? `,afade=t=in:st=0:d=${fundido},afade=t=out:st=${Math.max(0, d - fundido).toFixed(3)}:d=${fundido}`
+        : ''
+      cadena += `[0:v]trim=start=${a}:end=${b},setpts=PTS-STARTPTS[tv${i}];`
+      cadena += `[0:a]atrim=start=${a}:end=${b},asetpts=PTS-STARTPTS${fades}[ta${i}];`
+    })
+    cadena += linea.tramos.map((_, i) => `[tv${i}][ta${i}]`).join('') +
+      `concat=n=${linea.tramos.length}:v=1:a=1[vcat0][acat];` +
+      // concat deja la cadencia sin declarar y el codificador caia a 25 fps.
+      `[vcat0]fps=${Number(meta.fps) || 30}[vcat];`
+    entradaVideo = 'vcat'
+    salidaAudio = '[acat]'
+  }
+  cadena += `[${entradaVideo}]split=${nRamas}${ramas.map(x => `[${x}]`).join('')};`
   cadena += construirFiltro(plan, clip, ramas.slice(0, nBase))   // termina en [v]
   let ultima = 'v'
 
@@ -307,14 +384,17 @@ async function renderizarUno (slug, plan, clip, transcript, meta, entrega, avisa
       console.log(`[${slug}] gráfico ${g.id} omitido, falta ${faltan.map(f => path.basename(f)).join(', ')}`)
       continue
     }
-    const webm = await generarGrafico(slug, entrega, g,
+    // La ventana del grafico, ya en el tiempo del clip. Con tramos su duracion
+    // es la que queda despues de los cortes, y asi se captura.
+    const desde = linea.aClip(g.in, { ajustar: true })
+    const hasta = linea.aClip(g.out, { ajustar: true })
+    const gClip = linea.tramos ? { ...g, in: desde, out: hasta } : g
+    const webm = await generarGrafico(slug, entrega, gClip,
       { alAvanzar: (pc) => avisar(`gráfico ${g.id}`, pc) })
     // El decodificador vp9 nativo ignora el canal alfa (lo transparente sale
     // negro); libvpx-vp9 si lo lee. Va antes de su -i porque es opcion de entrada.
     entradas.push('-c:v', 'libvpx-vp9', '-i', webm)
     n++
-    const desde = +(g.in - clip.in).toFixed(3)
-    const hasta = +(g.out - clip.in).toFixed(3)
     // setpts retrasa el grafico hasta su momento; sin esto empezaria en el
     // segundo 0 del clip y ya habria terminado cuando toca mostrarlo.
     cadena += `;[${n}:v]setpts=PTS+${desde}/TB[g${n}]`
@@ -330,8 +410,8 @@ async function renderizarUno (slug, plan, clip, transcript, meta, entrega, avisa
   const congelar = Number(clip.congelar)
   if (Number.isFinite(congelar) && congelar > clip.in && congelar < clip.out) {
     const fps = Number(meta.fps) || 30
-    const primero = Math.max(1, Math.round((congelar - clip.in) * fps))
-    const ultimo = Math.round((clip.out - clip.in) * fps) + 2
+    const primero = Math.max(1, Math.round(linea.aClip(congelar, { ajustar: true }) * fps))
+    const ultimo = Math.round(linea.duracion * fps) + 2
     // freezeframes toma dos entradas: el flujo a congelar y el de donde saca el fotograma.
     cadena += `;[${ultima}]split=2[cg0][cg1];[cg0][cg1]freezeframes=first=${primero}:last=${ultimo}:replace=${primero - 1}[vcg]`
     ultima = 'vcg'
@@ -344,13 +424,13 @@ async function renderizarUno (slug, plan, clip, transcript, meta, entrega, avisa
     '-ss', String(clip.in), '-t', String(Math.max(0.5, clip.out - clip.in)),
     '-i', meta.videoPath,
     ...entradas,
-    '-filter_complex', cadena, '-map', '[vout]', '-map', '0:a?',
+    '-filter_complex', cadena, '-map', '[vout]', '-map', salidaAudio,
     '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart',
     '-progress', 'pipe:1', '-nostats',
     salida
   ]
-  const duracionClip = Math.max(0.5, clip.out - clip.in)
+  const duracionClip = Math.max(0.5, linea.duracion)
 
   await new Promise((resolve, reject) => {
     const p = spawn(cfg.ffmpeg, args, { cwd: dir, windowsHide: true })

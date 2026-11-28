@@ -94,6 +94,30 @@ la app los rebasa sola al renderizar cada clip.
   a pantalla completa, eligiendo cuál con `"persona": 0|1` en el clip).
 - `correcciones` son pares `[patrón, reemplazo]` que se aplican al texto del subtítulo.
 
+### `tramos`: cortar silencios dentro de un clip
+
+```json
+{ "id": "c01", "in": 0.45, "out": 54.15,
+  "tramos": [ { "in": 0.45, "out": 6.75, "razon": "intro" },
+              { "in": 46.25, "out": 54.15, "razon": "segunda toma del cierre" } ] }
+```
+
+Lo que **se queda** del clip, como en `cortes.json`, pero dentro del clip: así un mismo render
+tiene cortes de silencio **y** gráficos. Los pedazos se pegan con un fundido de audio de
+`crossfade` s (del plan, 0.03 por defecto).
+
+- Subtítulos: solo entran las palabras de los tramos, ya en el tiempo del clip cortado.
+- Gráficos: `in`/`out` siguen en coordenadas del original; el motor los traduce, y la duración
+  del WebM es la que queda tras los cortes. Por eso `datos.duracion` y los instantes internos
+  de la animación van en tiempo **cortado**. Los valores de `datos` deben ser escalares: solo
+  los strings de primer nivel se resuelven como archivos (`img1`, `img2`… en vez de una lista).
+- `congelar` se traduce. `encuadre` (centros/énfasis) e `insertos` **no**: con tramos usa
+  `recorte` simple.
+- La previa en vivo del navegador todavía no conoce los tramos: el render es la referencia.
+
+Los videos de celular vienen rotados: `meta.json` dice 1024x576 pero ffmpeg los entrega
+derechos (576x1024), así que `fuente` se escribe en las medidas **derechas**.
+
 ### `congelar`: terminar la frase sin que entre la escena siguiente
 
 ```json
