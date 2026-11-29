@@ -359,3 +359,5 @@ subtítulos arriba y un panel de webs por rubro. `cortes.json` cortaba pero no p
 `clips.json` ponía gráficos pero no cortaba. Ahora un clip acepta `tramos` (ver ESQUEMAS).
 Al probarlo salió a 25 fps: el `concat` deja la cadencia sin declarar, se fuerza `fps` del original.
 
+
+Subtítulos: una pausa de más de 0.7 s entre palabras cierra el cue (`PAUSA` en subtitulos.js). Sin esto, un cue que cruzaba un murmullo mostraba palabras que aún no se decían.

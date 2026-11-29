@@ -4,6 +4,7 @@
 const MAX_LINEA = 42
 const MAX_CUE = 76
 const MAX_DUR = 5.5
+const PAUSA = 0.7
 
 const hms = (t) => {
   const s = Math.max(0, t)
@@ -49,6 +50,8 @@ export function armarCues (transcript, desde, hasta, { maxLinea = MAX_LINEA } = 
   const grupos = []
   let act = []
   for (const w of palabras) {
+    // Una pausa larga cierra el subtitulo: si no, se leen palabras que aun no se dicen.
+    if (act.length && w.in - act[act.length - 1].out > PAUSA) { grupos.push(act); act = [] }
     act.push(w)
     const texto = act.map(x => x.p).join(' ')
     const dur = act[act.length - 1].out - act[0].in
