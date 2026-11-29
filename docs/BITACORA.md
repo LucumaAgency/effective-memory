@@ -380,3 +380,14 @@ normaliza las muletillas y las borra, y a veces ubica una palabra ~1 s tarde (re
 Ideas de video-use pendientes: proponer el plan de cortes antes de cortar; autorrevisión
 con forma de onda + `ebur128` en cada corte del render; margen de 30-200 ms por corte.
 Siguiente: que la app traiga la entrega y renderice sola.
+
+### Resultado con wsp-carlos (55 s, RTX 3060, modelo medium)
+
+| motor | tiempo | huecos | muletillas | notas |
+|---|---|---|---|---|
+| faster | — | 6 | — | "dejando flujos" (era "mejorando"); refinería ~1.5 s tarde |
+| whisperx | 426 s (con descarga de modelos) | 8 | 0 | refinería -1.49 s, minería -1.1 s; movió una "y" 2.7 s (mal alineado) |
+| timestamped | 90 s | 9 | 5 | oye "mejorando flujos"; refinería -1.49 s; muletillas en 20.6, 28.5 (tras minería), 32.2 (salud → gastronomía), 33.8, 49.4. Errores: "magnaria", "ríter" |
+
+Elegido `timestamped` para videos cortos. Ojo: ~1.6× la duración del audio en GPU
+(beam 5 + fallback de temperatura); para entrevistas largas puede convenir `faster`.
