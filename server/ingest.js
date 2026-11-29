@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { cfg, dirProyecto, RAIZ } from './config.js'
+import { cfg, dirProyecto, comandoTranscribir } from './config.js'
+import { escribirHuecos } from './huecos.js'
 import { correr, escribirJson, leerJson } from './util.js'
 import { leerMeta } from './proyectos.js'
 
@@ -110,13 +111,8 @@ async function transcribir (videoPath, slug) {
   const salida = path.join(dirProyecto(slug), 'transcript.json')
   let descargando = false
   try {
-  await correr(cfg.python, [
-    path.join(RAIZ, 'scripts', 'transcribir.py'),
-    videoPath, salida,
-    '--modelo', cfg.whisperModelo,
-    '--device', cfg.whisperDevice,
-    '--idioma', cfg.whisperLang
-  ], { onStderr: t => {
+  const cmd = comandoTranscribir(videoPath, salida)
+  await correr(cmd.python, cmd.args, { onStderr: t => {
     // La salida de whisper no se veia en ningun sitio: sin esto es imposible
     // saber si esta bajando el modelo, trabajando, o atascado.
     for (const linea of t.split(/\r?\n/)) {
@@ -161,8 +157,9 @@ export async function ingestar (slug) {
 
     if (info.tieneAudio) {
       marcar(slug, { fase: 'transcribiendo', progreso: 40, desde: Date.now() })
-      console.log(`[${slug}] transcribiendo · modelo ${cfg.whisperModelo} · ${Math.round(info.duracion / 60)} min de audio`)
+      console.log(`[${slug}] transcribiendo · ${cfg.transcriptor} · modelo ${cfg.whisperModelo} · ${Math.round(info.duracion / 60)} min de audio`)
       await transcribir(meta.videoPath, slug)
+      escribirHuecos(slug)
     } else {
       escribirJson(path.join(dir, 'transcript.json'), { idioma: null, segmentos: [], nota: 'el video no tiene pista de audio' })
     }

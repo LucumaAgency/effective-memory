@@ -361,3 +361,22 @@ Al probarlo salió a 25 fps: el `concat` deja la cadencia sin declarar, se fuerz
 
 
 Subtítulos: una pausa de más de 0.7 s entre palabras cierra el cue (`PAUSA` en subtitulos.js). Sin esto, un cue que cruzaba un murmullo mostraba palabras que aún no se decían.
+
+## 2026-11-28 · Motores de transcripción y huecos (ideas de video-use)
+
+Se revisaron proyectos parecidos. El más cercano es browser-use/video-use (skill de Claude
+Code que edita leyendo la transcripción). Confirmó lo que nos trabó en wsp-carlos: Whisper
+normaliza las muletillas y las borra, y a veces ubica una palabra ~1 s tarde (refinería).
+
+- `scripts/transcribir.py --motor faster|whisperx|timestamped`. WhisperX realinea palabras
+  contra el audio; whisper-timestamped marca muletillas. Ambos gratis y locales.
+  CrisperWhisper descartado por licencia no comercial; ElevenLabs Scribe (el de video-use) es
+  de pago y sube el audio.
+- `server/huecos.js` → `huecos.json`: voz sin palabras. Con el transcript de faster de
+  wsp-carlos ya encuentra el hueco de 11.8 s (facturación → digitalizando) y el de 25.8 s
+  (pesada → refinería, donde la palabra estaba tarde).
+- `npm run comparar -- <slug>` para decidir el motor con un video real antes de cambiarlo.
+
+Ideas de video-use pendientes: proponer el plan de cortes antes de cortar; autorrevisión
+con forma de onda + `ebur128` en cada corte del render; margen de 30-200 ms por corte.
+Siguiente: que la app traiga la entrega y renderice sola.

@@ -144,6 +144,7 @@ video{width:100%;background:#000;border-radius:11px;display:block}
   background-position-y:center;background-size:100% 100%}
 .tl-fondo{position:absolute;inset:0}
 .tl-sil{position:absolute;top:0;bottom:0;background:rgba(255,107,90,.14)}
+.tl-hueco{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,rgba(255,196,0,.35) 0 4px,rgba(255,196,0,.12) 4px 8px)}
 .tl-voz{position:absolute;bottom:2px;height:8px;background:rgba(79,124,255,.3);border-radius:2px}
 .tl-pistas{position:absolute;left:0;right:0;top:6px}
 .tl-pista{position:relative;height:30px;margin-bottom:5px}

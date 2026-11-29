@@ -39,6 +39,40 @@ DLL no quedan en el PATH, así que `scripts/transcribir.py` registra sus carpeta
 Si la GPU falla de todas formas, el script **reintenta solo en CPU** en vez de abortar el
 ingest, y te lo dice en el log. Para forzar CPU y no esperar el reintento: `WHISPER_DEVICE=cpu`.
 
+### Motores de transcripción mejores (opcional, gratis)
+
+El motor de siempre (`faster`) a veces ubica una palabra ~1 s tarde y "se come" los "ehh"
+estirando las palabras vecinas. Hay dos motores más, locales y gratis. Cada uno va en su
+propio entorno de Python para no romper el que ya funciona:
+
+```powershell
+cd video-review
+python -m venv venv-wx
+venv-wx\Scripts\pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu121
+venv-wx\Scripts\pip install whisperx
+
+python -m venv venv-wt
+venv-wt\Scripts\pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu121
+venv-wt\Scripts\pip install whisper-timestamped
+```
+
+En el `.env`:
+
+```
+PYTHON_WHISPERX=venv-wx\Scripts\python.exe
+PYTHON_TIMESTAMPED=venv-wt\Scripts\python.exe
+```
+
+Compáralos con un proyecto que ya tengas (no toca su `transcript.json`):
+
+```
+npm run comparar -- 2026-11-wsp-carlos
+```
+
+Deja los resultados en `proyectos/<slug>/comparar/` y un `resumen.txt`. Pide revisión para
+que Claude los vea. Si uno gana, ponlo en `TRANSCRIPTOR=` y desde ahí lo usan los ingests nuevos.
+La primera vez cada motor descarga su modelo (WhisperX baja además el de alineado en español).
+
 ## Uso
 
 ```
@@ -49,8 +83,9 @@ Abre `http://localhost:5180`.
 
 1. Pega la ruta local del video y crea el proyecto. Arranca el ingest: metadata, silencios,
    frames cada 10 s y transcripción con timestamps por palabra.
-2. Mira el video en el dashboard. La timeline muestra los silencios en rojo y los tramos con
-   voz en azul. Comenta en el segundo exacto y marca el tipo: `corte`, `subtítulo`, `gráfico` o `nota`.
+2. Mira el video en el dashboard. La timeline muestra los silencios en rojo, los tramos con
+   voz en azul y los **huecos** (hay voz pero ninguna palabra: casi siempre un "ehh") rayados en
+   amarillo; también salen listados bajo los silencios. Comenta en el segundo exacto y marca el tipo: `corte`, `subtítulo`, `gráfico` o `nota`.
 3. **Pedir revisión** sube el contexto al repo de datos.
 4. Claude lo lee, trabaja y devuelve una entrega en `entregas/vN/`.
 5. **Traer entrega** hace el pull.
@@ -68,6 +103,8 @@ Atajos: `espacio` play/pausa · `←/→` 2 s · `C` comentar en el segundo actu
 | `PORT` | 5180 | puerto del dashboard |
 | `WHISPER_MODEL` | medium | `small` si quieres más velocidad, `large-v3` más precisión |
 | `WHISPER_DEVICE` | auto | `cuda` o `cpu` para forzar |
+| `TRANSCRIPTOR` | faster | `whisperx` (tiempos exactos por palabra) o `timestamped` (además marca muletillas) |
+| `PYTHON_WHISPERX` / `PYTHON_TIMESTAMPED` | — | Python del entorno de cada motor; vacío = `PYTHON` |
 | `FRAME_CADA` | 10 | segundos entre frames del muestreo |
 | `SILENCIO_DB` | -32 | umbral de silencio; sube a -26 si tu audio tiene ruido de fondo |
 | `SILENCIO_MIN` | 0.35 | duración mínima para contar como silencio |

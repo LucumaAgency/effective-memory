@@ -10,7 +10,7 @@ export function crearTimeline (elemento, opciones) {
     hasta: opciones.duracion || 0,
     palabras: [],      // para imantar
     pistas: [],        // [{ clave, etiqueta, items:[{id,in,out,color,titulo}] , alEditar }]
-    fondos: { silencios: [], voz: [] },
+    fondos: { silencios: [], voz: [], huecos: [] },
     onda: opciones.onda || null,
     tiempo: 0,
     alBuscar: opciones.alBuscar || (() => {})
@@ -76,7 +76,8 @@ export function crearTimeline (elemento, opciones) {
 
     el.querySelector('.tl-fondo').innerHTML =
       est.fondos.silencios.map(s => `<div class="tl-sil" style="left:${aX(s.in)}%;width:${aX(s.out) - aX(s.in)}%"></div>`).join('') +
-      est.fondos.voz.map(s => `<div class="tl-voz" style="left:${aX(s.in)}%;width:${aX(s.out) - aX(s.in)}%"></div>`).join('')
+      est.fondos.voz.map(s => `<div class="tl-voz" style="left:${aX(s.in)}%;width:${aX(s.out) - aX(s.in)}%"></div>`).join('') +
+      (est.fondos.huecos || []).map(s => `<div class="tl-hueco" title="voz sin palabras: ${s.antes} → ${s.despues}" style="left:${aX(s.in)}%;width:${aX(s.out) - aX(s.in)}%"></div>`).join('')
 
     el.querySelector('.tl-pistas').innerHTML = est.pistas.map((p, i) => `
       <div class="tl-pista" data-pista="${i}">

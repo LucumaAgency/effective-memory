@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { cfg } from './config.js'
+import { cfg, comandoTranscribir } from './config.js'
 import { correr, leerJson, escribirJson, slugify } from './util.js'
 import * as AN from './analisis.js'
 
@@ -110,8 +110,8 @@ async function imagenes (v, slug, info, cortes) {
 
 async function transcribir (v, slug) {
   const salida = path.join(dirReferencia(slug), 'transcript.json')
-  await correr(cfg.python, [path.join(cfg.raizApp, 'scripts', 'transcribir.py'), v, salida,
-    '--modelo', cfg.whisperModelo, '--device', cfg.whisperDevice, '--idioma', cfg.whisperLang])
+  const cmd = comandoTranscribir(v, salida)
+  await correr(cmd.python, cmd.args)
   return leerJson(salida)
 }
 

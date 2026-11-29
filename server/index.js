@@ -4,6 +4,7 @@ import path from 'node:path'
 import { cfg, RAIZ, dirProyecto, dirProyectos, revisarDataRepo } from './config.js'
 import * as P from './proyectos.js'
 import { lanzarIngest, estadoIngest, frameEn, detectarSilencios } from './ingest.js'
+import { escribirHuecos } from './huecos.js'
 import * as G from './git.js'
 import * as R from './render.js'
 import * as C from './clips.js'
@@ -290,6 +291,7 @@ app.post('/api/proyectos/:slug/silencios', ok(async (req, res) => {
   })
   fs.writeFileSync(path.join(dirProyecto(req.params.slug), 'silencios.json'),
     JSON.stringify(datos, null, 2) + '\n', 'utf8')
+  escribirHuecos(req.params.slug)   // los huecos dependen del umbral de silencio
   res.json({
     ...datos,
     tramos: datos.tramos.length,

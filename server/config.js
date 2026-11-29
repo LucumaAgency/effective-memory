@@ -28,6 +28,13 @@ export const cfg = {
   whisperModelo: process.env.WHISPER_MODEL || 'medium',
   whisperDevice: process.env.WHISPER_DEVICE || 'auto',
   whisperLang: process.env.WHISPER_LANG || 'es',
+  // Motor de transcripcion: faster | whisperx | timestamped (ver scripts/transcribir.py)
+  transcriptor: process.env.TRANSCRIPTOR || 'faster',
+  // Cada motor puede vivir en su propio entorno de Python; vacio = PYTHON
+  pythonMotor: {
+    whisperx: process.env.PYTHON_WHISPERX || '',
+    timestamped: process.env.PYTHON_TIMESTAMPED || ''
+  },
   frameCada: num('FRAME_CADA', 10),
   frameAncho: num('FRAME_ANCHO', 640),
   silencioDb: num('SILENCIO_DB', -32),
@@ -53,6 +60,16 @@ export function revisarDataRepo () {
       'Corrige DATA_REPO en el .env antes de seguir.'
   }
   return null
+}
+
+/** Python y argumentos para transcribir con un motor (por defecto el del .env). */
+export function comandoTranscribir (entrada, salida, motor = cfg.transcriptor) {
+  return {
+    python: cfg.pythonMotor[motor] || cfg.python,
+    args: [path.join(RAIZ, 'scripts', 'transcribir.py'), entrada, salida,
+      '--modelo', cfg.whisperModelo, '--device', cfg.whisperDevice,
+      '--idioma', cfg.whisperLang, '--motor', motor]
+  }
 }
 
 export const dirProyectos = () => path.join(cfg.dataRepo, 'proyectos')

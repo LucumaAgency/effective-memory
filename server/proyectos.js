@@ -2,11 +2,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { cfg, dirProyectos, dirProyecto } from './config.js'
 import { leerJson, escribirJson, slugify } from './util.js'
+import { calcularHuecos } from './huecos.js'
 
 const ARCHIVOS = {
   meta: 'meta.json',
   transcript: 'transcript.json',
   silencios: 'silencios.json',
+  huecos: 'huecos.json',
   frames: 'frames.json',
   comentarios: 'comentarios.json'
 }
@@ -120,6 +122,8 @@ export function cargar (slug) {
   for (const [clave, archivo] of Object.entries(ARCHIVOS)) {
     datos[clave] = leerJson(path.join(dir, archivo), null)
   }
+  // Proyectos anteriores a huecos.json: se calculan al vuelo, sin escribir.
+  if (!datos.huecos && datos.transcript && datos.silencios) datos.huecos = calcularHuecos(datos.transcript, datos.silencios)
   datos.meta = leerMeta(slug)   // con la ruta del video resuelta para esta maquina
   datos.estado = leerJson(path.join(dir, 'estado.json'), { fase: 'sin-ingest', progreso: 0 })
   datos.entregas = entregas(slug)

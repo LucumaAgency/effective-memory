@@ -119,6 +119,7 @@ function pintarPista () {
     palabras: (D.transcript?.segmentos || []).flatMap(s => s.palabras || []),
     fondos: {
       silencios: D.silencios?.tramos || [],
+      huecos: D.huecos?.tramos || [],
       voz: (D.transcript?.segmentos || []).map(s => ({ in: s.in, out: s.out }))
     },
     pistas
@@ -169,6 +170,13 @@ function pintarSilencios () {
       t.slice(0, 12).map(s => `<div><a href="#" data-t="${s.in}">${mmss(s.in)}</a> · ${s.dur.toFixed(2)}s</div>`).join('') +
       (t.length > 12 ? `<div style="margin-top:6px">…y ${t.length - 12} más</div>` : '')
     : 'Nada detectado todavía.'
+  // Huecos: hay voz pero ninguna palabra. Suele ser un "ehh" o una palabra que
+  // Whisper ubico tarde. Clic para ir y, si es un ehh, marcarlo con C.
+  const h = D.huecos?.tramos || []
+  if (h.length) {
+    $('#sil').innerHTML += `<p style="margin-top:10px">${h.length} huecos con voz sin palabras (posibles "ehh") · motor ${escapar(D.huecos.motor || 'faster')}</p>` +
+      h.map(x => `<div><a href="#" data-t="${Math.max(0, x.in - 0.5)}">${mmss(x.in)}</a> · ${x.dur.toFixed(2)}s · ${escapar(x.antes)} → ${escapar(x.despues)}${x.tipo === 'relleno' ? ' · muletilla' : ''}</div>`).join('')
+  }
   $('#sil').querySelectorAll('a').forEach(a => a.onclick = (e) => {
     e.preventDefault(); video.currentTime = Number(a.dataset.t)
   })

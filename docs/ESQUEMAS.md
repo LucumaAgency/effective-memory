@@ -26,6 +26,35 @@ comentarios se desincronizan en cuanto hay una segunda versión.
       "palabras": [ { "p": "Hoy", "in": 0.42, "out": 0.61 } ] } ] }
 ```
 
+`motor` dice con qué se transcribió (`faster` si falta). Con `timestamped` viene además
+`"rellenos": [ { "in": 6.1, "out": 6.5 } ]`: las muletillas que el modelo marcó como `[*]`;
+no entran en `palabras`, así los subtítulos no las muestran.
+
+### Motores (`TRANSCRIPTOR`)
+
+| motor | qué aporta | licencia |
+|---|---|---|
+| `faster` | rápido; el de siempre | MIT |
+| `whisperx` | realinea cada palabra contra el audio (wav2vec2 en español). Los números ("10") no se alinean: se interpolan entre las vecinas | BSD-2 |
+| `timestamped` | `detect_disfluencies`: marca muletillas | AGPL-3.0 |
+
+CrisperWhisper se descartó: sus modelos son solo para uso no comercial.
+`npm run comparar -- <slug> [motores]` los prueba sin tocar el transcript del proyecto.
+
+## huecos.json
+
+Tramos con voz (fuera de `silencios.json`) donde no hay ninguna palabra transcrita, de 0.2 s
+o más. Casi siempre es un "ehh", una respiración fuerte o una palabra que Whisper ubicó tarde
+(si el hueco cae justo antes de una palabra clave, sospecha lo segundo).
+Se recalcula al terminar el ingest y al recalcular silencios; para proyectos viejos se calcula
+al vuelo. Lo escribe `server/huecos.js`, sin modelos.
+```json
+{ "motor": "whisperx", "min": 0.2,
+  "tramos": [ { "in": 11.77, "out": 12.45, "dur": 0.68, "tipo": "hueco",
+                "antes": "facturación", "despues": "digitalizando" } ] }
+```
+`tipo` es `hueco` o `relleno` (muletilla marcada por `timestamped`).
+
 ## silencios.json
 ```json
 { "umbralDb": -32, "duracionMin": 0.35,
