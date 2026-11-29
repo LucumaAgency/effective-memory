@@ -8,3 +8,4 @@ node_modules/
 proyectos/
 renders/
 referencias/
+__pycache__/
