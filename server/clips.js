@@ -225,10 +225,14 @@ export function lineaDelClip (clip) {
  * La transcripcion con las palabras de los tramos ya en el tiempo del clip.
  * Asi un subtitulo nunca muestra palabras que se cortaron.
  */
-function transcriptDelClip (transcript, linea) {
+function transcriptDelClip (transcript, linea, ajustes = []) {
   const palabras = []
   for (const s of transcript.segmentos || []) {
-    for (const w of s.palabras || []) {
+    for (const w0 of s.palabras || []) {
+      // "ajustes": Whisper a veces marca una palabra tarde o temprano. Se mueve
+      // aqui, sin tocar la transcripcion original.
+      const aj = ajustes.find(a => w0.in >= a.in && w0.in <= a.out)
+      const w = aj ? { ...w0, in: w0.in + Number(aj.mover), out: w0.out + Number(aj.mover) } : w0
       const medio = (w.in + w.out) / 2
       const t = linea.aClip(medio)
       if (t === null) continue
@@ -311,7 +315,7 @@ async function renderizarUno (slug, plan, clip, transcript, meta, entrega, avisa
   const ass = path.join(dir, `${clave}.ass`)
   const linea = lineaDelClip(clip)
   if (conSubtitulos) {
-    const { texto } = generarAss(linea.tramos ? transcriptDelClip(transcript, linea) : transcript, {
+    const { texto } = generarAss(linea.tramos ? transcriptDelClip(transcript, linea, clip.ajustes || []) : transcript, {
       ...(linea.tramos
         ? { desde: 0, hasta: linea.duracion, origen: 0 }
         : { desde: clip.in, hasta: clip.out, origen: clip.in }),

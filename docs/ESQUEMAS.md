@@ -111,6 +111,8 @@ tiene cortes de silencio **y** gráficos. Los pedazos se pegan con un fundido de
   del WebM es la que queda tras los cortes. Por eso `datos.duracion` y los instantes internos
   de la animación van en tiempo **cortado**. Los valores de `datos` deben ser escalares: solo
   los strings de primer nivel se resuelven como archivos (`img1`, `img2`… en vez de una lista).
+- `ajustes`: `[{ "in": 27.3, "out": 27.9, "mover": -0.85 }]` mueve las palabras que Whisper marcó
+  tarde (o temprano) en esa ventana del original, solo para los subtítulos. La transcripción no se toca.
 - `congelar` se traduce. `encuadre` (centros/énfasis) e `insertos` **no**: con tramos usa
   `recorte` simple.
 - La previa en vivo del navegador todavía no conoce los tramos: el render es la referencia.
