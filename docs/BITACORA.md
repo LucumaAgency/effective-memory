@@ -391,3 +391,21 @@ Siguiente: que la app traiga la entrega y renderice sola.
 
 Elegido `timestamped` para videos cortos. Ojo: ~1.6× la duración del audio en GPU
 (beam 5 + fallback de temperatura); para entrevistas largas puede convenir `faster`.
+
+## 2026-12-06 · Franjas de marca y formatos aprobados del Tablero (VeMás)
+
+Pedido: clips de la entrevista del Tablero Inmobiliario con los tres logos (Tablero, VeMás,
+situs) y la marca VeMás. No había archivos de logo de Tablero ni de situs, así que se recortan de
+la barra inferior del propio video, a 1080p, y se les quita el fondo con `colorkey`. El de VeMás
+va como gráfico con el PNG oficial.
+
+- `formato.cabecera` y `formato.pie`: franjas de color con `recortes` de logos. Valen para
+  `apilado`, `recorte` y `fondo`; el video ocupa lo que queda entre las dos (commits a0aafdd y 1c3382d).
+- Se probaron cuatro diseños sobre el mismo fragmento. **Aprobados:** v1/c01 (cabecera arriba y
+  las dos caras) y v2/d3 (editorial: titular verde, las dos caras y logos al pie). Descartados:
+  solo quien habla con nombre y cargo, y plano completo sobre fondo difuminado.
+- Medidas, archivos y cómo reutilizarlos: `presets/tablero-vemas.md` en el repo de datos, más los
+  presets `tablero-vemas-cabecera` y `tablero-vemas-editorial`.
+
+Aprendido: con un fragmento fijo, renderizar variantes de diseño es barato y se decide mirando,
+no describiendo (punto 4 de ESTILO.md).
