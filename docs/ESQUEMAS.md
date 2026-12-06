@@ -123,6 +123,22 @@ la app los rebasa sola al renderizar cada clip.
   a pantalla completa, eligiendo cuál con `"persona": 0|1` en el clip).
 - `correcciones` son pares `[patrón, reemplazo]` que se aplican al texto del subtítulo.
 
+### `cabecera`: franja de logos arriba de la vista apilada
+
+```json
+"formato": { "ancho": 1080, "alto": 1920, "disposicion": "apilado",
+  "cabecera": { "alto": 360, "color": "#191A1A",
+    "recortes": [ { "nombre": "situs", "x": 1596, "y": 932, "ancho": 270, "alto": 78,
+                    "destAlto": 64, "destX": 797, "destY": 144, "colorkey": "#0f2226" } ] } }
+```
+
+Reserva `alto` px arriba, rellenos de `color`, y reparte el resto entre las dos personas.
+`recortes` son logos tomados **del propio video fuente** (x/y/ancho/alto en px del original),
+escalados a `destAlto` y puestos en `destX`/`destY` del vertical; `colorkey` quita su fondo
+(`similitud` 0.12 y `mezcla` 0.08 por defecto). Sirve cuando el video trae los logos quemados
+y no hay archivos: salen a la resolución de la fuente. Los logos con archivo oficial van como
+gráfico HTML encima (primer uso: `2026-12-fernando-multifamily` v1).
+
 ### `tramos`: cortar silencios dentro de un clip
 
 ```json

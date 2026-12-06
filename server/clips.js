@@ -113,11 +113,46 @@ export function construirFiltro (plan, clip, ramas = null) {
       `scale=${ancho}:${alto}:force_original_aspect_ratio=increase,crop=${ancho}:${alto}[v]`
   }
 
-  const mitad = Math.round(alto / 2)
-  const partes = [...(ramas ? [] : [`[0:v]split=2[s0][s1]`]), ...personas.slice(0, 2).map((p, i) =>
-    `[${ramas ? r(i) : `s${i}`}]${recorteDe(p)},` +
-    `scale=${ancho}:${mitad}:force_original_aspect_ratio=increase,crop=${ancho}:${mitad}[p${i}]`)]
-  return `${partes.join(';')};[p0][p1]vstack=inputs=2[v]`
+  // "cabecera": franja fija arriba (logos de la marca) y las dos personas
+  // repartidas en el resto. Sus `recortes` son logos sacados del propio video
+  // fuente, a resolucion completa, y opcionalmente sin su fondo (colorkey).
+  const cab = formato.cabecera || null
+  const altoCab = cab ? par(cab.alto) : 0
+  const recs = cab?.recortes || []
+  const n = 2 + recs.length
+  const rama = (i) => ramas ? r(i) : `s${i}`
+  const mitad = par((alto - altoCab) / 2)
+  const partes = [
+    ...(ramas ? [] : [`[0:v]split=${n}${Array.from({ length: n }, (_, i) => `[s${i}]`).join('')}`]),
+    ...personas.slice(0, 2).map((p, i) =>
+      `[${rama(i)}]${recorteDe(p)},` +
+      `scale=${ancho}:${mitad}:force_original_aspect_ratio=increase,crop=${ancho}:${mitad}[p${i}]`)
+  ]
+  if (!altoCab) return `${partes.join(';')};[p0][p1]vstack=inputs=2[v]`
+
+  const color = (cab.color || '#000000').replace('#', '0x')
+  partes.push(`[p0][p1]vstack=inputs=2,pad=${ancho}:${altoCab + 2 * mitad}:0:${altoCab}:color=${color},` +
+    `scale=${ancho}:${alto},setsar=1[cab0]`)
+  recs.forEach((q, i) => {
+    const sinFondo = q.colorkey
+      ? `,format=rgba,colorkey=${q.colorkey.replace('#', '0x')}:${q.similitud ?? 0.12}:${q.mezcla ?? 0.08}`
+      : ''
+    partes.push(`[${rama(2 + i)}]crop=${par(q.ancho)}:${par(q.alto)}:${par(q.x)}:${par(q.y)},` +
+      `scale=-2:${par(q.destAlto)}${sinFondo}[lg${i}]`)
+    partes.push(`[cab${i}][lg${i}]overlay=${Math.round(q.destX)}:${Math.round(q.destY)}` +
+      `${i === recs.length - 1 ? '[v]' : `[cab${i + 1}]`}`)
+  })
+  if (!recs.length) partes.push('[cab0]null[v]')
+  return partes.join(';')
+}
+
+/** Cuantas copias de la fuente pide construirFiltro (para el split de arriba). */
+export function ramasBase (plan, clip) {
+  const formato = { ...(plan.formato || {}), ...(clip.formato || {}) }
+  const disposicion = clip.disposicion || formato.disposicion || 'apilado'
+  if (disposicion === 'recorte') return 1
+  if (disposicion === 'apilado') return 2 + (formato.cabecera?.recortes?.length || 0)
+  return 2
 }
 
 /**
@@ -338,7 +373,7 @@ async function renderizarUno (slug, plan, clip, transcript, meta, entrega, avisa
   const entradas = []
   const disposicion = clip.disposicion || clip.formato?.disposicion || plan.formato?.disposicion || 'apilado'
   const hayInsertos = (clip.insertos || []).some(x => x.out > x.in)
-  const nBase = disposicion === 'recorte' ? 1 : 2
+  const nBase = ramasBase(plan, clip)
   const nRamas = nBase + (hayInsertos ? 2 : 0)
   const ramas = Array.from({ length: nRamas }, (_, i) => `r${i}`)
 
