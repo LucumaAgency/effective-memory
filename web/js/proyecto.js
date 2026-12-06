@@ -8,6 +8,10 @@ const video = $('#video')
 let D = null
 let duracion = 0
 
+// Quien habla: un color por persona, el mismo en la timeline y en la transcripcion.
+const COLORES_HABLANTE = ['#3b82f6', '#f59e0b', '#10b981', '#ec4899']
+const colorHablante = (i) => COLORES_HABLANTE[i % COLORES_HABLANTE.length]
+
 const pct = (t) => duracion ? (t / duracion) * 100 : 0
 
 async function cargar () {
@@ -54,7 +58,7 @@ async function cargar () {
     entregaVisible = conPlan.length ? conPlan[conPlan.length - 1].version : null
   }
 
-  pintarPista(); pintarComs(); pintarSilencios(); pintarTranscripcion(); pintarEntregas(); pintarClips(); pintarCortes()
+  pintarPista(); pintarComs(); pintarSilencios(); pintarHablantes(); pintarTranscripcion(); pintarEntregas(); pintarClips(); pintarCortes()
   seguirRender().catch(() => {})
 }
 
@@ -98,6 +102,15 @@ function pintarPista () {
           cargar()
         } catch (e) { alert(e.message); cargar() }
       }
+    })
+  }
+
+  const hab = D.hablantes?.tramos || []
+  if (hab.length) {
+    pistas.push({
+      etiqueta: 'quién habla',
+      soloLectura: true,
+      items: hab.map((x, i) => ({ id: `h${i}`, in: x.in, out: x.out, titulo: x.nombre, color: colorHablante(x.persona) }))
     })
   }
 
@@ -243,10 +256,59 @@ async function seguirCortes () {
   pintarFuentes(ultimasPreviews, r.fase === 'listo' ? `cortes:${r.entrega}` : null)
 }
 
+function etiquetaHablante (s) {
+  const h = D.hablantes
+  const x = h?.segmentos?.find(y => y.id === s.id)
+  if (!x || x.persona == null) return ''
+  const nombre = h.personas?.[x.persona]?.nombre || `Persona ${x.persona + 1}`
+  return `<b style="color:${colorHablante(x.persona)};margin-right:6px" title="${x.mixto ? 'hablan los dos en esta frase' : ''}">` +
+    `${escapar(nombre.split(' ')[0])}${x.mixto ? ' +' : ''}</b>`
+}
+
+function pintarHablantes () {
+  const h = D.hablantes
+  const b = $('#btnHab')
+  if (!b.disabled) b.textContent = h ? 'Volver a detectar' : 'Detectar quién habla'
+  if (!h?.tramos) {
+    $('#hab').innerHTML = 'Sin detectar. Usa los recuadros de cada persona de la última entrega con clips.'
+    return
+  }
+  const tot = {}
+  for (const t of h.tramos) tot[t.persona] = (tot[t.persona] || 0) + (t.out - t.in)
+  $('#hab').innerHTML = (h.personas || []).map((p, i) =>
+    `<div><b style="color:${colorHablante(i)}">${escapar(p.nombre || `Persona ${i + 1}`)}</b> · ${mmss(tot[i] || 0)} hablando` +
+    (h.sinCara?.[i] > 0.2 ? ` · <span style="color:var(--corte)">sin cara en el ${Math.round(h.sinCara[i] * 100)}%: revisa su recuadro</span>` : '') +
+    '</div>').join('') + `<div style="margin-top:6px">${h.tramos.length} turnos de palabra</div>`
+}
+
+let temporizadorHab = null
+async function seguirHablantes () {
+  clearTimeout(temporizadorHab)
+  const r = await api(`/api/proyectos/${slug}/hablantes/estado`)
+  const b = $('#btnHab')
+  if (r.fase === 'analizando') {
+    b.disabled = true; b.textContent = `Analizando… ${r.progreso || 0}%`
+    temporizadorHab = setTimeout(seguirHablantes, 1500)
+    return
+  }
+  b.disabled = false; b.textContent = D?.hablantes ? 'Volver a detectar' : 'Detectar quién habla'
+  if (r.fase === 'error') $('#hab').innerHTML = `<div style="color:var(--corte)">Falló: ${escapar(r.error || '')}</div>`
+  if (r.fase === 'listo' && b.dataset.esperando) { delete b.dataset.esperando; cargar() }
+}
+
+$('#btnHab').onclick = async () => {
+  try {
+    $('#btnHab').dataset.esperando = '1'
+    await api(`/api/proyectos/${slug}/hablantes`, { method: 'POST', body: JSON.stringify({}) })
+    seguirHablantes()
+  } catch (e) { alert(e.message) }
+}
+seguirHablantes().catch(() => {})
+
 function pintarTranscripcion () {
   const segs = D.transcript?.segmentos || []
   $('#tr').innerHTML = segs.length
-    ? segs.map(s => `<p data-in="${s.in}" data-out="${s.out}"><span>${mmss(s.in)}</span>${escapar(s.texto)}</p>`).join('')
+    ? segs.map(s => `<p data-in="${s.in}" data-out="${s.out}"><span>${mmss(s.in)}</span>${etiquetaHablante(s)}${escapar(s.texto)}</p>`).join('')
     : '<div class="vacio">Sin transcripción todavía.</div>'
   $('#tr').querySelectorAll('p').forEach(p =>
     p.onclick = () => { video.currentTime = Number(p.dataset.in); video.play() })

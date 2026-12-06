@@ -35,6 +35,8 @@ export const cfg = {
     whisperx: process.env.PYTHON_WHISPERX || '',
     timestamped: process.env.PYTHON_TIMESTAMPED || ''
   },
+  // Python con mediapipe para detectar quien habla (scripts/hablantes.py); vacio = PYTHON
+  pythonHablantes: process.env.PYTHON_HABLANTES || '',
   frameCada: num('FRAME_CADA', 10),
   frameAncho: num('FRAME_ANCHO', 640),
   silencioDb: num('SILENCIO_DB', -32),

@@ -7,6 +7,7 @@ import { lanzarIngest, estadoIngest, frameEn, detectarSilencios } from './ingest
 import { escribirHuecos } from './huecos.js'
 import * as G from './git.js'
 import * as R from './render.js'
+import * as H from './hablantes.js'
 import * as C from './clips.js'
 import * as X from './cortes.js'
 import * as GR from './graficos.js'
@@ -282,6 +283,14 @@ app.get('/api/proyectos/:slug/cortes/video', ok(async (req, res) => {
 }))
 
 // Recalcular silencios con otro umbral, sin rehacer el ingest entero.
+// --- quien habla ---
+app.post('/api/proyectos/:slug/hablantes', ok(async (req, res) => {
+  res.json(H.lanzarHablantes(req.params.slug, req.body || {}))
+}))
+app.get('/api/proyectos/:slug/hablantes/estado', ok(async (req, res) => {
+  res.json(H.estadoHablantes(req.params.slug))
+}))
+
 app.post('/api/proyectos/:slug/silencios', ok(async (req, res) => {
   const meta = metaDe(req.params.slug)
   if (!meta) return res.status(404).json({ error: 'proyecto no encontrado' })

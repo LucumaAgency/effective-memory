@@ -9,6 +9,7 @@ const ARCHIVOS = {
   transcript: 'transcript.json',
   silencios: 'silencios.json',
   huecos: 'huecos.json',
+  hablantes: 'hablantes.json',
   frames: 'frames.json',
   comentarios: 'comentarios.json'
 }

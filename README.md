@@ -103,6 +103,7 @@ Atajos: `espacio` play/pausa · `←/→` 2 s · `C` comentar en el segundo actu
 | `PORT` | 5180 | puerto del dashboard |
 | `WHISPER_MODEL` | medium | `small` si quieres más velocidad, `large-v3` más precisión |
 | `WHISPER_DEVICE` | auto | `cuda` o `cpu` para forzar |
+| `PYTHON_HABLANTES` | `PYTHON` | Python con `mediapipe==0.10.21` para **Detectar quién habla** |
 | `TRANSCRIPTOR` | faster | `whisperx` (tiempos exactos por palabra) o `timestamped` (además marca muletillas) |
 | `PYTHON_WHISPERX` / `PYTHON_TIMESTAMPED` | — | Python del entorno de cada motor; vacío = `PYTHON` |
 | `FRAME_CADA` | 10 | segundos entre frames del muestreo |

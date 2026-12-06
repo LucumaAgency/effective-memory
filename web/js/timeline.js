@@ -86,9 +86,9 @@ export function crearTimeline (elemento, opciones) {
           const x = aX(it.in), w = aX(it.out) - aX(it.in)
           if (x > 100 || x + w < 0) return ''
           return `<div class="tl-bloque" data-item="${it.id}" style="left:${x}%;width:${w}%;background:${it.color || 'var(--acento)'}">
-            <span class="tl-manija izq" data-borde="in"></span>
+            ${p.soloLectura ? '' : '<span class="tl-manija izq" data-borde="in"></span>'}
             <span class="tl-titulo">${it.titulo || it.id}</span>
-            <span class="tl-manija der" data-borde="out"></span>
+            ${p.soloLectura ? '' : '<span class="tl-manija der" data-borde="out"></span>'}
           </div>`
         }).join('')}
       </div>`).join('')

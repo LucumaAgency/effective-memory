@@ -55,6 +55,44 @@ al vuelo. Lo escribe `server/huecos.js`, sin modelos.
 ```
 `tipo` es `hueco` o `relleno` (muletilla marcada por `timestamped`).
 
+## hablantes.json
+
+Quién habla en cada momento, para videos de **pantalla partida** (videollamada o entrevista a dos
+cámaras). Lo escribe `scripts/hablantes.py` con el botón **Detectar quién habla**.
+
+Cómo funciona: en el recuadro de cada persona, el Face Landmarker de MediaPipe da por fotograma
+(10 por segundo) cuánto tiene abierta la mandíbula (`jawOpen`). Lo que delata al que habla no es
+tener la boca abierta sino que se **abra y cierre**, así que la señal es la media de |Δ jawOpen| en
+una ventana de 0.5 s. Cada palabra de la transcripción va a la persona con más señal mientras se
+dice (±0.12 s); una palabra suelta en medio de otro hablante y con poca diferencia se considera
+ruido. Sin modelos de voz, sin cuentas y sin GPU: unos 7 min para una entrevista de 35 min.
+
+Los recuadros son los `fuente.personas` de la entrega más reciente que los tenga (los mismos
+de los clips apilados), o los que se pasen en `POST /api/proyectos/:slug/hablantes`
+con `{ "personas": [...] }`.
+
+```json
+{ "motor": "mediapipe-jawOpen", "fps": 10,
+  "personas": [ { "nombre": "Fernando Velarde", "x": 1074, "y": 296, "ancho": 650, "alto": 470 } ],
+  "sinCara": [0.02, 0.0],
+  "tramos": [ { "in": 624.36, "out": 649.8, "persona": 1, "nombre": "Rodolfo Braganini",
+                "palabras": 61, "conf": 0.87 } ],
+  "segmentos": [ { "id": 107, "persona": 1, "parte": 0.96, "mixto": false } ],
+  "palabras": [ { "in": 624.36, "quien": 1, "conf": 0.91 } ],
+  "senal": { "fps": 5, "valores": [[0.01, 0.0], [0.08, 0.11]] } }
+```
+
+- `tramos`: turnos de palabra (palabras seguidas del mismo hablante, con huecos de menos de 1 s).
+- `segmentos`: por frase de la transcripción, quién dice la mayor parte; `mixto` si el otro dice más del 20%.
+- `sinCara`: fracción de fotogramas sin cara en cada recuadro. Por encima de 0.2, el recuadro está mal o
+  la persona se sale de cuadro, y la asignación pierde fiabilidad.
+- `conf`: 0 = empate, 1 = solo uno mueve la boca.
+- Límites: un "ajá" casi sin abrir la boca puede quedar sin asignar, y si los dos hablan a la vez
+  gana el que más la mueve.
+
+Requisitos: `mediapipe==0.10.21` en el Python de `PYTHON_HABLANTES` (en Windows, el 3.12; mediapipe
+no corre en 3.14). El modelo (3.7 MB) se descarga solo la primera vez en `~/.cache/video-review/`.
+
 ## silencios.json
 ```json
 { "umbralDb": -32, "duracionMin": 0.35,

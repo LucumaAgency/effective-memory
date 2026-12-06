@@ -409,3 +409,15 @@ va como gráfico con el PNG oficial.
 
 Aprendido: con un fragmento fijo, renderizar variantes de diseño es barato y se decide mirando,
 no describiendo (punto 4 de ESTILO.md).
+
+## 2026-12-06 · Quién habla (detección por imagen)
+
+En pantalla partida cada persona está siempre en su recuadro, así que se decide mirando la boca:
+`jawOpen` de MediaPipe por recuadro, señal = cuánto se abre y cierra, cada palabra al que más se
+mueve. Se descartó por ahora la diarización por voz (pyannote): pide cuenta de Hugging Face y
+falla más con voces que se pisan; queda como opción para videos de una sola cámara.
+
+Probado aquí con un video armado (la misma cara en dos recuadros, una habla y la otra está quieta, y
+a los 5.5 s se invierten): detectó el cambio en 5.58 s, confianza 0.98-0.99. Falta probarlo con
+la entrevista real del Tablero en la PC. Usos siguientes: elegir clips por hablante, no cortar a
+mitad de una intervención y, más adelante, un formato que agrande a quien habla.
