@@ -132,7 +132,9 @@ la app los rebasa sola al renderizar cada clip.
                     "destAlto": 64, "destX": 797, "destY": 144, "colorkey": "#0f2226" } ] } }
 ```
 
-Reserva `alto` px arriba, rellenos de `color`, y reparte el resto entre las dos personas.
+Reserva `alto` px arriba, rellenos de `color`, y deja el resto al video. `pie` funciona igual abajo
+(puede tener otro `color`). Valen para las tres disposiciones (`apilado`, `recorte`, `fondo`); en `fondo`,
+`altoTira` y `tiraY` son fracciones del área que queda entre franjas y `brilloFondo` oscurece el difuminado.
 `recortes` son logos tomados **del propio video fuente** (x/y/ancho/alto en px del original),
 escalados a `destAlto` y puestos en `destX`/`destY` del vertical; `colorkey` quita su fondo
 (`similitud` 0.12 y `mezcla` 0.08 por defecto). Sirve cuando el video trae los logos quemados

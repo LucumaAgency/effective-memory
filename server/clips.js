@@ -72,87 +72,90 @@ export function construirFiltro (plan, clip, ramas = null) {
   const disposicion = clip.disposicion || formato.disposicion || 'apilado'
   const altoFuente = c.alto || 0
 
-  // "fondo": la franja util del video, nitida, sobre una copia de si misma
-  // ampliada y difuminada. Para fuentes muy apaisadas (una videollamada con
-  // barras negras) donde recortar a 9:16 obligaria a ampliar 5 veces.
-  // Cada persona puede traer su propio recorte vertical: una webcam puede venir
-  // enmarcada dentro de su panel, con bordes oscuros que hay que quitar.
+  // Franjas de marca: `cabecera` arriba y `pie` abajo, de color liso. El video
+  // ocupa lo que queda entre las dos. Sus `recortes` son logos sacados del
+  // propio video fuente (a resolucion completa) y opcionalmente sin su fondo
+  // (colorkey); destX/destY van en px absolutos del vertical.
+  const cab = formato.cabecera || null
+  const pie = formato.pie || null
+  const altoCab = cab ? par(cab.alto) : 0
+  const altoPie = pie ? par(pie.alto) : 0
+  const altoV = alto - altoCab - altoPie
+  const recs = [...(cab?.recortes || []), ...(pie?.recortes || [])]
+  const nBase = ramasNucleo(disposicion)
+
+  // Todas las copias de la fuente se sacan de un solo split (ver arriba).
+  const pre = []
+  if (!ramas) {
+    const n = nBase + recs.length
+    ramas = Array.from({ length: n }, (_, i) => `s${i}`)
+    pre.push(n > 1 ? `[0:v]split=${n}${ramas.map(x => `[${x}]`).join('')}` : `[0:v]null[s0]`)
+  }
+  const hayFranjas = altoCab > 0 || altoPie > 0 || recs.length > 0
+  const salida = hayFranjas ? 'nucleo' : 'v'
+
   const recorteDe = (p) =>
     `crop=${par(p.ancho)}:${par(p.alto ?? altoFuente)}:${par(p.x)}:${par(p.y ?? c.y)}`
-
-  const r = (i) => ramas ? ramas[i] : null
+  const partes = [...pre]
 
   if (disposicion === 'fondo') {
-    const quien = clip.persona ?? 0
-    const p = personas[quien] || personas[0] || { x: 0, ancho: ancho }
-    const recorte = recorteDe(p)
-    const altoTira = par(alto * (formato.altoTira ?? 0.32))
-    const arriba = par(alto * (formato.tiraY ?? 0.16))
-    // El recorte se hace una vez y se divide con split: usar [0:v] dos veces
-    // funciona en unas versiones de ffmpeg y falla en otras. Ademas asi el
-    // recorte no se calcula dos veces.
-    const partes = ramas
-      ? [`[${r(0)}]${recorte}[base1]`, `[${r(1)}]${recorte}[base2]`]
-      : [`[0:v]${recorte},split=2[base1][base2]`]
-    return [
-      ...partes,
-      `[base1]scale=${ancho}:${alto}:force_original_aspect_ratio=increase,` +
-        `crop=${ancho}:${alto},boxblur=24:2,eq=brightness=-0.14:saturation=0.8[bg]`,
-      `[base2]scale=${ancho}:${altoTira}:force_original_aspect_ratio=increase,` +
+    // La franja util del video, nitida, sobre una copia de si misma ampliada y
+    // difuminada. Para fuentes muy apaisadas donde recortar a 9:16 obligaria a
+    // ampliar 5 veces. altoTira y tiraY son fracciones del area de video.
+    const p = personas[clip.persona ?? 0] || personas[0] || { x: 0, ancho: ancho }
+    const altoTira = par(altoV * (formato.altoTira ?? 0.32))
+    const arriba = par(altoV * (formato.tiraY ?? 0.16))
+    const fondoP = formato.fondoPersona ? { ...p, ...formato.fondoPersona } : p
+    partes.push(
+      `[${ramas[0]}]${recorteDe(fondoP)},scale=${ancho}:${altoV}:force_original_aspect_ratio=increase,` +
+        `crop=${ancho}:${altoV},boxblur=24:2,eq=brightness=${formato.brilloFondo ?? -0.14}:saturation=0.8[bg]`,
+      `[${ramas[1]}]${recorteDe(p)},scale=${ancho}:${altoTira}:force_original_aspect_ratio=increase,` +
         `crop=${ancho}:${altoTira}[fg]`,
-      `[bg][fg]overlay=0:${arriba}[v]`
-    ].join(';')
-  }
-
-  if (disposicion === 'recorte') {
+      `[bg][fg]overlay=0:${arriba}[${salida}]`)
+  } else if (disposicion === 'recorte') {
     const encuadre = clip.encuadre || plan.encuadre
-    if (encuadre) return `[${r(0) || '0:v'}]${filtroEncuadre(encuadre, clip, ancho, alto)}[v]`
-    const quien = clip.persona ?? 0
-    const p = personas[quien] || personas[0]
-    return `[${r(0) || '0:v'}]${recorteDe(p)},` +
-      `scale=${ancho}:${alto}:force_original_aspect_ratio=increase,crop=${ancho}:${alto}[v]`
+    if (encuadre) {
+      partes.push(`[${ramas[0]}]${filtroEncuadre(encuadre, clip, ancho, altoV)}[${salida}]`)
+    } else {
+      const p = personas[clip.persona ?? 0] || personas[0]
+      partes.push(`[${ramas[0]}]${recorteDe(p)},` +
+        `scale=${ancho}:${altoV}:force_original_aspect_ratio=increase,crop=${ancho}:${altoV}[${salida}]`)
+    }
+  } else {
+    // "apilado": cada persona de la pantalla partida, una encima de otra.
+    const a = par(altoV / 2)
+    personas.slice(0, 2).forEach((p, i) => partes.push(`[${ramas[i]}]${recorteDe(p)},` +
+      `scale=${ancho}:${a}:force_original_aspect_ratio=increase,crop=${ancho}:${a}[p${i}]`))
+    partes.push(`[p0][p1]vstack=inputs=2,scale=${ancho}:${altoV},setsar=1[${salida}]`)
   }
 
-  // "cabecera": franja fija arriba (logos de la marca) y las dos personas
-  // repartidas en el resto. Sus `recortes` son logos sacados del propio video
-  // fuente, a resolucion completa, y opcionalmente sin su fondo (colorkey).
-  const cab = formato.cabecera || null
-  const altoCab = cab ? par(cab.alto) : 0
-  const recs = cab?.recortes || []
-  const n = 2 + recs.length
-  const rama = (i) => ramas ? r(i) : `s${i}`
-  const mitad = par((alto - altoCab) / 2)
-  const partes = [
-    ...(ramas ? [] : [`[0:v]split=${n}${Array.from({ length: n }, (_, i) => `[s${i}]`).join('')}`]),
-    ...personas.slice(0, 2).map((p, i) =>
-      `[${rama(i)}]${recorteDe(p)},` +
-      `scale=${ancho}:${mitad}:force_original_aspect_ratio=increase,crop=${ancho}:${mitad}[p${i}]`)
-  ]
-  if (!altoCab) return `${partes.join(';')};[p0][p1]vstack=inputs=2[v]`
+  if (!hayFranjas) return partes.join(';')
 
-  const color = (cab.color || '#000000').replace('#', '0x')
-  partes.push(`[p0][p1]vstack=inputs=2,pad=${ancho}:${altoCab + 2 * mitad}:0:${altoCab}:color=${color},` +
-    `scale=${ancho}:${alto},setsar=1[cab0]`)
+  const color = (cab?.color || pie?.color || '#000000').replace('#', '0x')
+  partes.push(`[nucleo]pad=${ancho}:${alto}:0:${altoCab}:color=${color}` +
+    (cab && pie && pie.color && pie.color !== cab.color
+      ? `,drawbox=x=0:y=${alto - altoPie}:w=${ancho}:h=${altoPie}:color=${pie.color.replace('#', '0x')}:t=fill`
+      : '') + `,setsar=1[fr0]`)
   recs.forEach((q, i) => {
     const sinFondo = q.colorkey
       ? `,format=rgba,colorkey=${q.colorkey.replace('#', '0x')}:${q.similitud ?? 0.12}:${q.mezcla ?? 0.08}`
       : ''
-    partes.push(`[${rama(2 + i)}]crop=${par(q.ancho)}:${par(q.alto)}:${par(q.x)}:${par(q.y)},` +
+    partes.push(`[${ramas[nBase + i]}]crop=${par(q.ancho)}:${par(q.alto)}:${par(q.x)}:${par(q.y)},` +
       `scale=-2:${par(q.destAlto)}${sinFondo}[lg${i}]`)
-    partes.push(`[cab${i}][lg${i}]overlay=${Math.round(q.destX)}:${Math.round(q.destY)}` +
-      `${i === recs.length - 1 ? '[v]' : `[cab${i + 1}]`}`)
+    partes.push(`[fr${i}][lg${i}]overlay=${Math.round(q.destX)}:${Math.round(q.destY)}[fr${i + 1}]`)
   })
-  if (!recs.length) partes.push('[cab0]null[v]')
+  partes.push(`[fr${recs.length}]null[v]`)
   return partes.join(';')
 }
+
+const ramasNucleo = (disposicion) => disposicion === 'recorte' ? 1 : 2
 
 /** Cuantas copias de la fuente pide construirFiltro (para el split de arriba). */
 export function ramasBase (plan, clip) {
   const formato = { ...(plan.formato || {}), ...(clip.formato || {}) }
   const disposicion = clip.disposicion || formato.disposicion || 'apilado'
-  if (disposicion === 'recorte') return 1
-  if (disposicion === 'apilado') return 2 + (formato.cabecera?.recortes?.length || 0)
-  return 2
+  return ramasNucleo(disposicion) +
+    (formato.cabecera?.recortes?.length || 0) + (formato.pie?.recortes?.length || 0)
 }
 
 /**
