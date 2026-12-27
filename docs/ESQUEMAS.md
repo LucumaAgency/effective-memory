@@ -581,3 +581,15 @@ donde se pierden los detalles.
 - gráficos sin su HTML o sin sus imágenes
 - gráficos o insertos que se salen del clip, o que se pisan entre sí
 - `datos.duracion` que no cuadra con la ventana del gráfico
+
+## pitidos.json  (raíz del proyecto)
+
+Pitido de TV sobre las palabrotas (en inglés). `npm run pitidos -- <slug>` busca en la transcripción y
+escribe la lista; se revisa y `npm run pitidos -- <slug> --render` la aplica en
+`renders/<slug>/pitidos/<slug>.mp4`. La imagen se copia sin recomprimir.
+```json
+{ "idioma": "en", "frecuencia": 1000, "volumen": 0.25,
+  "items": [ { "palabra": "fuck", "in": 2.12, "out": 2.55, "activo": true } ] }
+```
+`in` ya va corrido (hasta 0.12 s) para que se oiga la "f". Para añadir una palabra a mano basta
+`in` y `out`. Las que caen en silencio salen con `activo: false`: Whisper las ubicó mal o las inventó.
