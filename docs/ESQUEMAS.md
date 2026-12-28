@@ -588,7 +588,7 @@ Pitido de TV sobre las palabrotas (en inglés). `npm run pitidos -- <slug>` busc
 escribe la lista; se revisa y `npm run pitidos -- <slug> --render` la aplica en
 `renders/<slug>/pitidos/<slug>.mp4`. La imagen se copia sin recomprimir.
 ```json
-{ "idioma": "en", "frecuencia": 1000, "volumen": 0.25,
+{ "idioma": "en", "frecuencia": 1000, "volumen": 0.1,
   "items": [ { "palabra": "fuck", "in": 2.12, "out": 2.55, "activo": true } ] }
 ```
 `in` ya va corrido (hasta 0.12 s) para que se oiga la "f". Para añadir una palabra a mano basta

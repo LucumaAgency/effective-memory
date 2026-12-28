@@ -39,7 +39,7 @@ function buscar () {
       ...(enSilencio ? { revisar: 'cae en silencio' } : dur < 0.12 ? { revisar: 'tiempo dudoso' } : {})
     })
   }
-  return { idioma: t.idioma, frecuencia: 1000, volumen: 0.25, items }
+  return { idioma: t.idioma, frecuencia: 1000, volumen: 0.1, items }
 }
 
 let plan = leerJson(archivo)
@@ -67,7 +67,7 @@ if (args.includes('--render')) {
   // Bloques de 256 muestras: con los de fabrica el pitido entra hasta 20 ms tarde.
   const filtro = [
     `[0:a]aresample=48000,aformat=channel_layouts=stereo,asetnsamples=256,volume=0:enable='${cuando}'[voz]`,
-    `sine=frequency=${plan.frecuencia || 1000}:sample_rate=48000,aformat=channel_layouts=stereo,volume=${(plan.volumen ?? 0.25) * 8},asetnsamples=256,volume=0:enable='not(${cuando})'[bip]`,
+    `sine=frequency=${plan.frecuencia || 1000}:sample_rate=48000,aformat=channel_layouts=stereo,volume=${(plan.volumen ?? 0.1) * 8},asetnsamples=256,volume=0:enable='not(${cuando})'[bip]`,
     '[voz][bip]amix=inputs=2:duration=first:normalize=0[a]'
   ].join(';')   // sine sale a 1/8 de amplitud, de ahi el x8
   const dir = path.join(dirRenders(slug), 'pitidos')
