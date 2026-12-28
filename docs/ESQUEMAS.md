@@ -584,12 +584,15 @@ donde se pierden los detalles.
 
 ## pitidos.json  (raíz del proyecto)
 
-Pitido de TV sobre las palabrotas (en inglés). `npm run pitidos -- <slug>` busca en la transcripción y
-escribe la lista; se revisa y `npm run pitidos -- <slug> --render` la aplica en
-`renders/<slug>/pitidos/<slug>.mp4`. La imagen se copia sin recomprimir.
+Pitido de TV sobre las palabrotas (en inglés). La app crea la lista y la renderiza sola al terminar el
+ingest, al guardar en el panel "Pitidos" y al pulsar "Traer entrega" si la lista llegó cambiada. Sale en
+`renders/<slug>/pitidos/<slug>.mp4`; la imagen se copia sin recomprimir. Respaldo por consola:
+`npm run pitidos -- <slug> [--render] [--rehacer]`.
+El idioma se elige al crear el proyecto (`meta.idioma`: es, en o auto); sin él vale `WHISPER_LANG`.
 ```json
 { "idioma": "en", "frecuencia": 1000, "volumen": 0.1,
   "items": [ { "palabra": "fuck", "in": 2.12, "out": 2.55, "activo": true } ] }
 ```
-`in` ya va corrido (hasta 0.12 s) para que se oiga la "f". Para añadir una palabra a mano basta
-`in` y `out`. Las que caen en silencio salen con `activo: false`: Whisper las ubicó mal o las inventó.
+Los tiempos tapan la palabra completa, con 0.05 s antes y 0.1 s después. Para añadir una palabra a mano
+basta `in` y `out`. Salen con `activo: false` y `revisar` las que caen en silencio (Whisper las ubicó mal o
+las inventó) y las sospechosas: palabras que Whisper suele poner en lugar de una palabrota ("catch that", "shut").

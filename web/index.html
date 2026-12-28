@@ -18,9 +18,15 @@
     <div class="fila">
       <input id="titulo" placeholder="Título (opcional)" style="max-width:280px">
       <input id="ruta" placeholder="Ruta local del video   ej: C:\videos\explainer-01.mp4">
+      <select id="idioma" style="max-width:130px" title="Idioma del video">
+        <option value="es">Español</option>
+        <option value="en">Inglés</option>
+        <option value="auto">Detectar</option>
+      </select>
       <button class="primario" id="btnCrear" style="white-space:nowrap">Crear e ingestar</button>
     </div>
-    <p class="meta" style="margin:9px 0 0">El video se queda en tu disco. Solo se versionan transcripción, silencios, frames y comentarios.</p>
+    <p class="meta" style="margin:9px 0 0">El video se queda en tu disco. Solo se versionan transcripción, silencios, frames y comentarios.
+      En los videos en inglés, las palabrotas salen con pitido automáticamente.</p>
   </div>
   <div id="lista"></div>
 </div>

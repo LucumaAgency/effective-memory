@@ -11,7 +11,8 @@ const ARCHIVOS = {
   huecos: 'huecos.json',
   hablantes: 'hablantes.json',
   frames: 'frames.json',
-  comentarios: 'comentarios.json'
+  comentarios: 'comentarios.json',
+  pitidos: 'pitidos.json'
 }
 
 /**
@@ -78,7 +79,7 @@ export function entregas (slug) {
     .sort((a, b) => a.version.localeCompare(b.version))
 }
 
-export function crear ({ titulo, videoPath }) {
+export function crear ({ titulo, videoPath, idioma }) {
   if (!videoPath) throw new Error('Falta la ruta del video')
   const limpio = videoPath.trim().replace(/^["']|["']$/g, '').trim()
   if (!fs.existsSync(limpio)) throw new Error(`No existe esa ruta: ${limpio}`)
@@ -103,6 +104,7 @@ export function crear ({ titulo, videoPath }) {
     slug,
     titulo: titulo || path.parse(limpio).name,
     videoPath: limpio,          // ruta LOCAL, nunca se sube el binario
+    ...(['es', 'en', 'auto'].includes(idioma) ? { idioma } : {}),   // sin idioma: WHISPER_LANG
     creado: new Date().toISOString()
   })
   escribirJson(path.join(dir, 'comentarios.json'), { slug, items: [] })

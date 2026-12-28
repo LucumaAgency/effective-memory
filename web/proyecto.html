@@ -45,6 +45,17 @@
     </div>
 
     <div>
+      <div class="panel" id="panelPitidos" style="margin-bottom:16px;display:none">
+        <h2>Pitidos</h2>
+        <div id="pitidos"></div>
+        <div class="fila" style="margin-top:10px;align-items:center;flex-wrap:wrap">
+          <button id="btnPitAnadir" title="Añade un pitido en el segundo actual del video">+ Pitido aquí</button>
+          <label class="meta">volumen <input type="number" id="pitVol" min="0" max="1" step="0.05" style="width:74px"></label>
+          <button id="btnPitBuscar" title="Busca de nuevo en la transcripción y reemplaza la lista">Volver a buscar</button>
+        </div>
+        <button class="primario" id="btnPitGuardar" style="width:100%;margin-top:10px">Guardar y renderizar</button>
+        <div id="pitEstado" class="meta" style="margin-top:9px"></div>
+      </div>
       <div class="panel" style="margin-bottom:16px">
         <h2>Comentarios</h2>
         <div id="coms"></div>

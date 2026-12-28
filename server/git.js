@@ -55,13 +55,18 @@ export async function traer () {
     await git(['fetch', 'origin', rama])
     const { out: antes } = await git(['rev-parse', 'HEAD'])
     const { out: remoto } = await git(['rev-parse', 'FETCH_HEAD'])
-    if (antes.trim() === remoto.trim()) return { salida: 'Ya estabas al dia.', rama }
+    if (antes.trim() === remoto.trim()) return { salida: 'Ya estabas al dia.', rama, archivos: [] }
     const { out } = await git(['merge', '--ff-only', 'FETCH_HEAD'])
-    return { salida: out.trim() || 'Actualizado.', rama }
+    const { out: lista } = await git(['diff', '--name-only', antes.trim(), 'HEAD'])
+    return { salida: out.trim() || 'Actualizado.', rama, archivos: lista.split(/\r?\n/).filter(Boolean) }
   } catch (e) {
     if (/diverge|non-fast-forward|not possible to fast-forward|refusing to merge/i.test(e.message)) {
       throw new Error(`Tu copia de "${rama}" y la del servidor se separaron. ` +
         'Sube lo tuyo primero con "Pedir revision", o resuelvelo a mano con: git pull --rebase')
+    }
+    if (/would be overwritten/i.test(e.message)) {
+      throw new Error('La entrega cambia archivos que tú también editaste y no has subido. ' +
+        'No se ha tocado nada. Avísale a Claude antes de seguir.\n\n' + e.message)
     }
     throw e
   }

@@ -50,7 +50,7 @@ fs.mkdirSync(path.join(dir, 'comparar'), { recursive: true })
 
 for (const motor of motores) {
   const salida = path.join(dir, 'comparar', `${motor}.json`)
-  const cmd = comandoTranscribir(meta.videoPath, salida, motor)
+  const cmd = comandoTranscribir(meta.videoPath, salida, motor, meta.idioma)
   console.log(`\n== ${motor} (${cmd.python})`)
   const t0 = Date.now()
   try {

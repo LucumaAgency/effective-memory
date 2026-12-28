@@ -4,6 +4,7 @@ import { cfg, dirProyecto, comandoTranscribir } from './config.js'
 import { escribirHuecos } from './huecos.js'
 import { correr, escribirJson, leerJson } from './util.js'
 import { leerMeta } from './proyectos.js'
+import { pitidosTrasIngest } from './pitidos.js'
 
 // Estado de los ingests en curso, en memoria. El resumen se espeja en estado.json.
 const trabajos = new Map()
@@ -111,7 +112,7 @@ async function transcribir (videoPath, slug) {
   const salida = path.join(dirProyecto(slug), 'transcript.json')
   let descargando = false
   try {
-  const cmd = comandoTranscribir(videoPath, salida)
+  const cmd = comandoTranscribir(videoPath, salida, undefined, leerMeta(slug)?.idioma)
   await correr(cmd.python, cmd.args, { onStderr: t => {
     // La salida de whisper no se veia en ningun sitio: sin esto es imposible
     // saber si esta bajando el modelo, trabajando, o atascado.
@@ -160,6 +161,7 @@ export async function ingestar (slug) {
       console.log(`[${slug}] transcribiendo · ${cfg.transcriptor} · modelo ${cfg.whisperModelo} · ${Math.round(info.duracion / 60)} min de audio`)
       await transcribir(meta.videoPath, slug)
       escribirHuecos(slug)
+      pitidosTrasIngest(slug)   // en ingles: lista de palabrotas y render, sin pedir nada
     } else {
       escribirJson(path.join(dir, 'transcript.json'), { idioma: null, segmentos: [], nota: 'el video no tiene pista de audio' })
     }

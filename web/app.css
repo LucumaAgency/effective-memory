@@ -178,3 +178,11 @@ video{width:100%;background:#000;border-radius:11px;display:block}
 .revision .aviso .sello{color:var(--subtitulo);border-color:#5a4a1e}
 .revision .donde{color:var(--suave)}
 .revision .arreglo{color:var(--suave);font-size:11.5px}
+
+/* pitidos */
+.pit{display:grid;grid-template-columns:18px 1fr 74px 74px 32px;gap:6px;align-items:center;margin-bottom:7px}
+.pit [type=checkbox]{width:auto}
+.pit button{padding:5px 8px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pit [type=number]{padding:5px 6px}
+.pit .meta{grid-column:2/-1;color:var(--subtitulo);margin-top:-3px}
+.pit.apagado button[data-oir]{opacity:.55}

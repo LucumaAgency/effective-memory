@@ -8,6 +8,7 @@ import { escribirHuecos } from './huecos.js'
 import * as G from './git.js'
 import * as R from './render.js'
 import * as H from './hablantes.js'
+import * as PI from './pitidos.js'
 import * as C from './clips.js'
 import * as X from './cortes.js'
 import * as GR from './graficos.js'
@@ -291,6 +292,23 @@ app.get('/api/proyectos/:slug/hablantes/estado', ok(async (req, res) => {
   res.json(H.estadoHablantes(req.params.slug))
 }))
 
+// --- pitidos ---
+app.get('/api/proyectos/:slug/pitidos/estado', ok(async (req, res) => {
+  res.json(PI.estadoPitidos(req.params.slug))
+}))
+app.put('/api/proyectos/:slug/pitidos', ok(async (req, res) => {
+  const plan = PI.guardarPitidos(req.params.slug, req.body || {})
+  res.json({ plan, estado: PI.lanzarPitidos(req.params.slug) })
+}))
+app.post('/api/proyectos/:slug/pitidos/buscar', ok(async (req, res) => {
+  const plan = PI.rehacerPitidos(req.params.slug)
+  res.json({ plan, estado: PI.lanzarPitidos(req.params.slug) })
+}))
+app.get('/api/proyectos/:slug/pitidos/video', ok(async (req, res) => {
+  const { hecho } = PI.estadoPitidos(req.params.slug)
+  servirVideo(req, res, hecho && path.join(PI.dirPitidos(req.params.slug), hecho.archivo))
+}))
+
 app.post('/api/proyectos/:slug/silencios', ok(async (req, res) => {
   const meta = metaDe(req.params.slug)
   if (!meta) return res.status(404).json({ error: 'proyecto no encontrado' })
@@ -354,7 +372,10 @@ app.post('/api/proyectos/:slug/pedir-revision', ok(async (req, res) => {
 }))
 
 // Boton "Traer entrega"
-app.post('/api/traer', ok(async (_req, res) => res.json(await G.traer())))
+app.post('/api/traer', ok(async (_req, res) => {
+  const r = await G.traer()
+  res.json({ ...r, pitidos: PI.pitidosTrasTraer(r.archivos) })
+}))
 
 // Red de seguridad: preferimos registrar y seguir vivos antes que morir a media edicion.
 process.on('uncaughtException', e => console.error('[no capturado]', e))

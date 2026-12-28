@@ -58,11 +58,18 @@ async function cargar () {
     entregaVisible = conPlan.length ? conPlan[conPlan.length - 1].version : null
   }
 
-  pintarPista(); pintarComs(); pintarSilencios(); pintarHablantes(); pintarTranscripcion(); pintarEntregas(); pintarClips(); pintarCortes()
+  pintarPista(); pintarComs(); pintarSilencios(); pintarHablantes(); pintarTranscripcion(); pintarEntregas(); pintarClips(); pintarCortes(); pintarPitidos()
   seguirRender().catch(() => {})
 }
 
 let tl = null
+
+// Tiempos del original. La version con pitidos los comparte; las demas fuentes no.
+const mismosTiempos = () => !$('#fuente').value || $('#fuente').value === 'pitidos'
+function irA (t) {
+  if (!mismosTiempos()) { $('#fuente').value = ''; cambiarFuente() }
+  video.currentTime = t
+}
 
 function pintarPista () {
   const dur = duracion || D.meta?.duracion || 0
@@ -70,7 +77,7 @@ function pintarPista () {
     tl = crearTimeline(document.getElementById('tl'), {
       duracion: dur,
       onda: `/api/proyectos/${encodeURIComponent(slug)}/onda.png`,
-      alBuscar: (t) => { $('#fuente').value = ''; cambiarFuente(); video.currentTime = t }
+      alBuscar: irA
     })
   }
 
@@ -280,6 +287,104 @@ function pintarHablantes () {
     (h.sinCara?.[i] > 0.2 ? ` · <span style="color:var(--corte)">sin cara en el ${Math.round(h.sinCara[i] * 100)}%: revisa su recuadro</span>` : '') +
     '</div>').join('') + `<div style="margin-top:6px">${h.tramos.length} turnos de palabra</div>`
 }
+
+// --- pitidos ---
+let pit = null            // copia editable de pitidos.json
+let pitSucio = false      // con cambios sin guardar no se pisa al recargar datos
+let pitHecho = null
+let pitElegido = false
+let temporizadorPit = null
+
+function pintarPitidos () {
+  if (!pitSucio) pit = structuredClone(D.pitidos)
+  const visible = !!pit || /^en/i.test(D.transcript?.idioma || '')
+  $('#panelPitidos').style.display = visible ? '' : 'none'
+  if (!visible) return
+  const items = pit?.items || []
+  if (document.activeElement !== $('#pitVol')) $('#pitVol').value = pit?.volumen ?? 0.1
+  $('#pitidos').innerHTML = items.length
+    ? items.map((x, i) => `<div class="pit${x.activo === false ? ' apagado' : ''}" data-i="${i}">
+        <input type="checkbox" ${x.activo === false ? '' : 'checked'} title="Con pitido">
+        <button data-oir title="Escuchar desde un segundo antes">▶ ${mmss(x.in)} ${escapar(x.palabra || 'pitido')}</button>
+        <input type="number" data-k="in" step="0.02" min="0" value="${x.in}" title="inicio (s)">
+        <input type="number" data-k="out" step="0.02" min="0" value="${x.out}" title="final (s)">
+        <button data-quitar title="Quitar de la lista">&#10005;</button>
+        ${x.revisar ? `<div class="meta">revisar: ${escapar(x.revisar)}</div>` : ''}
+      </div>`).join('')
+    : '<div class="meta">No se encontró ninguna palabrota. Escúchalo una vez: puedes añadir pitidos a mano.</div>'
+  $('#pitidos').querySelectorAll('.pit').forEach(f => {
+    const x = items[Number(f.dataset.i)]
+    f.querySelector('[type=checkbox]').onchange = e => { x.activo = e.target.checked; delete x.revisar; tocarPitidos() }
+    f.querySelectorAll('[data-k]').forEach(n => {
+      n.onchange = () => { x[n.dataset.k] = n.value === '' ? null : Number(n.value); delete x.revisar; tocarPitidos(false) }
+    })
+    f.querySelector('[data-oir]').onclick = () => { irA(Math.max(0, (x.in || 0) - 1)); video.play() }
+    f.querySelector('[data-quitar]').onclick = () => { items.splice(items.indexOf(x), 1); tocarPitidos() }
+  })
+  seguirPitidos().catch(() => {})
+}
+
+function tocarPitidos (repintar = true) {
+  pitSucio = true
+  if (repintar) pintarPitidos()
+  else textoPitidos({})
+}
+
+function textoPitidos (r) {
+  $('#btnPitGuardar').textContent = pitSucio ? 'Guardar y renderizar' : 'Renderizar de nuevo'
+  $('#btnPitGuardar').disabled = !pitSucio && !r.pendiente
+  $('#pitEstado').innerHTML = pitSucio
+    ? '<span style="color:var(--subtitulo)">Hay cambios sin guardar.</span>'
+    : r.fase === 'renderizando' ? 'Renderizando con pitidos…'
+      : r.fase === 'error' ? `<span style="color:var(--corte)">Falló: ${escapar(r.error || '')}</span>`
+        : r.pendiente ? 'La lista cambió desde el último render.'
+          : !r.activos ? 'Sin pitidos activos: sirve el video original.'
+            : `<span style="color:var(--ok)">Listo:</span> <code style="word-break:break-all">renders/${escapar(slug)}/pitidos/${escapar(r.hecho?.archivo || '')}</code>`
+}
+
+async function seguirPitidos () {
+  clearTimeout(temporizadorPit)
+  const r = await api(`/api/proyectos/${slug}/pitidos/estado`)
+  clearTimeout(temporizadorPit)
+  textoPitidos(r)
+  if (r.fase === 'renderizando') { temporizadorPit = setTimeout(seguirPitidos, 1000); return }
+  const vigente = r.hecho && !r.pendiente && r.activos ? r.hecho : null
+  const nuevo = vigente && vigente.creado !== pitHecho?.creado
+  pitHecho = vigente
+  pintarFuentes(ultimasPreviews, nuevo && (!pitElegido || mismosTiempos()) ? 'pitidos' : null)
+  if (vigente) pitElegido = true
+}
+
+async function enviarPitidos (ruta, opciones) {
+  $('#btnPitGuardar').disabled = true
+  // Soltar el archivo: Windows no deja reemplazar un video que se esta leyendo.
+  if ($('#fuente').value === 'pitidos') { $('#fuente').value = ''; cambiarFuente() }
+  try {
+    const r = await api(`/api/proyectos/${slug}/${ruta}`, opciones)
+    pitSucio = false
+    D.pitidos = r.plan
+  } catch (e) { alert(e.message) }
+  pintarPitidos()
+}
+
+$('#btnPitGuardar').onclick = () => enviarPitidos('pitidos', {
+  method: 'PUT', body: JSON.stringify({ items: pit?.items || [], volumen: $('#pitVol').value })
+})
+$('#btnPitBuscar').onclick = () => {
+  if (pit?.items?.length && !confirm('Se reemplaza la lista actual, incluidos los ajustes hechos a mano. ¿Seguir?')) return
+  enviarPitidos('pitidos/buscar', { method: 'POST' })
+}
+$('#btnPitAnadir').onclick = () => {
+  if (!mismosTiempos()) { alert('Cambia a "Video original" o "con pitidos" para añadir un pitido.'); return }
+  video.pause()
+  const t = +video.currentTime.toFixed(2)
+  pit ||= { volumen: 0.1, items: [] }
+  pit.items.push({ palabra: 'a mano', in: t, out: +Math.min(duracion || Infinity, t + 0.4).toFixed(2), activo: true })
+  pit.items.sort((a, b) => a.in - b.in)
+  tocarPitidos()
+}
+$('#pitVol').onchange = () => { pit ||= { items: [] }; pit.volumen = Number($('#pitVol').value); tocarPitidos(false) }
+window.addEventListener('beforeunload', e => { if (pitSucio) e.preventDefault() })
 
 let temporizadorHab = null
 async function seguirHablantes () {
@@ -800,6 +905,7 @@ function pintarFuentes (renders, autoseleccionar) {
   const sel = $('#fuente')
   const actual = sel.value
   sel.innerHTML = '<option value="">Video original</option>' +
+    (pitHecho ? '<option value="pitidos">con pitidos</option>' : '') +
     cortesHechos.map(c => `<option value="cortes:${escapar(c.entrega)}">cortado · ${escapar(c.entrega)} (${(c.bytes / 1048576).toFixed(1)} MB)</option>`).join('') +
     renders.map(r => `<option value="${escapar(r.archivo)}">preview · ${escapar(r.archivo)} (${(r.bytes / 1048576).toFixed(1)} MB)</option>`).join('')
   const elegido = autoseleccionar && autoseleccionar !== actual ? autoseleccionar : actual
@@ -811,13 +917,19 @@ function cambiarFuente () {
   const archivo = $('#fuente').value
   const nueva = !archivo
     ? `/api/proyectos/${encodeURIComponent(slug)}/video`
+    : archivo === 'pitidos'
+      ? `/api/proyectos/${encodeURIComponent(slug)}/pitidos/video?v=${encodeURIComponent(pitHecho?.creado || '')}`
     : archivo.startsWith('cortes:')
       ? `/api/proyectos/${encodeURIComponent(slug)}/cortes/video?archivo=${encodeURIComponent(archivo.slice(7) + '.mp4')}`
       : `/api/proyectos/${encodeURIComponent(slug)}/render/video?archivo=${encodeURIComponent(archivo)}`
   if (video.dataset.fuente === nueva) return
+  // Entre original y pitidos se conserva el punto donde estabas.
+  const t = /\/(pitidos\/)?video(\?v=|$)/.test(video.dataset.fuente || '') && mismosTiempos() ? video.currentTime : 0
+  if (t) video.addEventListener('loadedmetadata', () => { video.currentTime = t }, { once: true })
   video.dataset.fuente = nueva
   video.src = nueva
   $('#notaFuente').textContent = !archivo ? ''
+    : archivo === 'pitidos' ? 'Mismos tiempos que el original.'
     : archivo.startsWith('cortes:')
       ? 'Versión cortada: la timeline de arriba sigue siendo la del original.'
       : 'La preview empieza en 0:00 aunque cubra otro tramo del original.'
@@ -826,7 +938,7 @@ $('#fuente').onchange = cambiarFuente
 
 // --- interaccion ---
 video.addEventListener('timeupdate', () => {
-  if ($('#fuente').value) { $('#rActual').textContent = $('#tActual').textContent = mmss(video.currentTime); return }
+  if (!mismosTiempos()) { $('#rActual').textContent = $('#tActual').textContent = mmss(video.currentTime); return }
   tl?.marcarTiempo(video.currentTime)
   $('#rActual').textContent = $('#tActual').textContent = mmss(video.currentTime)
   const t = video.currentTime

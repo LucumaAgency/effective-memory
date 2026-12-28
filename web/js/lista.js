@@ -50,12 +50,16 @@ async function pintar () {
   if (activos) temporizador = setTimeout(pintar, 1500)
 }
 
+// Se recuerda el ultimo idioma: suelen agregarse varios videos seguidos del mismo.
+$('#idioma').value = localStorage.getItem('idioma') || 'es'
+$('#idioma').onchange = () => localStorage.setItem('idioma', $('#idioma').value)
+
 $('#btnCrear').onclick = async () => {
   const ruta = $('#ruta').value.trim()
   if (!ruta) return
   $('#btnCrear').disabled = true
   try {
-    await api('/api/proyectos', { method: 'POST', body: JSON.stringify({ titulo: $('#titulo').value, videoPath: ruta }) })
+    await api('/api/proyectos', { method: 'POST', body: JSON.stringify({ titulo: $('#titulo').value, videoPath: ruta, idioma: $('#idioma').value }) })
     $('#ruta').value = ''; $('#titulo').value = ''
     pintar()
   } catch (e) { alert(e.message) } finally { $('#btnCrear').disabled = false }
@@ -63,7 +67,7 @@ $('#btnCrear').onclick = async () => {
 
 $('#btnTraer').onclick = async () => {
   $('#btnTraer').disabled = true
-  try { const r = await api('/api/traer', { method: 'POST' }); alert(r.salida || 'Ya estabas al día.'); pintar(); salud() }
+  try { const r = await api('/api/traer', { method: 'POST' }); alert((r.salida || 'Ya estabas al día.') + (r.pitidos?.length ? `\n\nRenderizando pitidos de: ${r.pitidos.join(', ')}` : '')); pintar(); salud() }
   catch (e) { alert(e.message) } finally { $('#btnTraer').disabled = false }
 }
 

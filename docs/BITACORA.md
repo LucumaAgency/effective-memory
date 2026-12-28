@@ -421,3 +421,14 @@ Probado aquí con un video armado (la misma cara en dos recuadros, una habla y l
 a los 5.5 s se invierten): detectó el cambio en 5.58 s, confianza 0.98-0.99. Falta probarlo con
 la entrevista real del Tablero en la PC. Usos siguientes: elegir clips por hablante, no cortar a
 mitad de una intervención y, más adelante, un formato que agrande a quien habla.
+
+## 2026-12-28 · Pitidos sin consola
+
+Pedido de Carlos: no tener que correr `npm run pitidos`. Ahora la lista y el render salen solos al
+terminar el ingest (solo si la transcripción es en inglés) y se corrigen en el panel "Pitidos".
+"Traer entrega" renderiza las listas que llegan cambiadas. Lógica en `server/pitidos.js`.
+
+- Se tapa la palabra completa: dejar oír la "f" se notaba demasiado (bloops2, 0:34 y 0:47).
+- Whisper suaviza palabrotas ("catch shit" → "catch that", "shut up"): salen como "revisar", sin pitido.
+  Lo que no reconoce no se detecta: hay que escuchar cada video una vez.
+- Una lista que ya existe no se pisa al reprocesar; para eso está "Volver a buscar".

@@ -65,12 +65,12 @@ export function revisarDataRepo () {
 }
 
 /** Python y argumentos para transcribir con un motor (por defecto el del .env). */
-export function comandoTranscribir (entrada, salida, motor = cfg.transcriptor) {
+export function comandoTranscribir (entrada, salida, motor = cfg.transcriptor, idioma = null) {
   return {
     python: cfg.pythonMotor[motor] || cfg.python,
     args: [path.join(RAIZ, 'scripts', 'transcribir.py'), entrada, salida,
       '--modelo', cfg.whisperModelo, '--device', cfg.whisperDevice,
-      '--idioma', cfg.whisperLang, '--motor', motor]
+      '--idioma', idioma || cfg.whisperLang, '--motor', motor]
   }
 }
 
