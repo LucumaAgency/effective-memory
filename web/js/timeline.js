@@ -13,6 +13,7 @@ export function crearTimeline (elemento, opciones) {
     fondos: { silencios: [], voz: [], huecos: [] },
     onda: opciones.onda || null,
     tiempo: 0,
+    imanCabezal: !!opciones.imanCabezal,
     alBuscar: opciones.alBuscar || (() => {})
   }
 
@@ -25,7 +26,7 @@ export function crearTimeline (elemento, opciones) {
       <button data-zoom="0" title="Ver todo">todo</button>
       <span class="tl-rango meta"></span>
       <span style="flex:1"></span>
-      <label class="meta"><input type="checkbox" class="tl-iman" checked> imantar a palabras</label>
+      <label class="meta"><input type="checkbox" class="tl-iman" checked> ${opciones.textoIman || 'imantar a palabras'}</label>
     </div>
     <div class="tl-lienzo">
       <div class="tl-onda"></div>
@@ -43,7 +44,7 @@ export function crearTimeline (elemento, opciones) {
 
   /** Imanta a la palabra mas cercana: cortar a media silaba es el error tipico. */
   function imantar (t) {
-    if (!el.querySelector('.tl-iman').checked || !est.palabras.length) return t
+    if (!el.querySelector('.tl-iman').checked) return t
     const ventana = (est.hasta - est.desde) * 0.02      // 2% del zoom actual
     let mejor = t, dist = ventana
     for (const w of est.palabras) {
@@ -52,6 +53,7 @@ export function crearTimeline (elemento, opciones) {
         if (d < dist) { dist = d; mejor = cand }
       }
     }
+    if (est.imanCabezal && Math.abs(est.tiempo - t) < dist) mejor = est.tiempo
     return +mejor.toFixed(3)
   }
 
@@ -85,7 +87,7 @@ export function crearTimeline (elemento, opciones) {
         ${p.items.map(it => {
           const x = aX(it.in), w = aX(it.out) - aX(it.in)
           if (x > 100 || x + w < 0) return ''
-          return `<div class="tl-bloque" data-item="${it.id}" style="left:${x}%;width:${w}%;background:${it.color || 'var(--acento)'}">
+          return `<div class="tl-bloque${p.movible ? ' movible' : ''}${it.elegido ? ' elegido' : ''}" data-item="${it.id}" style="left:${x}%;width:${w}%;background-color:${it.color || 'var(--acento)'};${it.estilo ? it.estilo(it) : ''}">
             ${p.soloLectura ? '' : '<span class="tl-manija izq" data-borde="in"></span>'}
             <span class="tl-titulo">${it.titulo || it.id}</span>
             ${p.soloLectura ? '' : '<span class="tl-manija der" data-borde="out"></span>'}
@@ -97,7 +99,43 @@ export function crearTimeline (elemento, opciones) {
     conectarArrastre()
   }
 
+  /** Mover el bloque entero. Un clic sin arrastrar solo lo elige. */
+  function conectarMovimiento () {
+    el.querySelectorAll('.tl-bloque.movible').forEach(b => {
+      b.onpointerdown = (ev) => {
+        if (ev.button !== 0) return
+        ev.preventDefault()
+        const pista = est.pistas[Number(b.closest('.tl-pista').dataset.pista)]
+        const item = pista.items.find(x => String(x.id) === b.dataset.item)
+        const previo = { in: item.in, out: item.out }
+        const largo = item.out - item.in
+        const agarre = aT(ev.clientX) - item.in
+        let movido = false
+        const mover = (e) => {
+          if (!movido && Math.abs(e.clientX - ev.clientX) < 4) return
+          movido = true
+          const libre = aT(e.clientX) - agarre
+          const porInicio = imantar(libre)
+          const porFin = imantar(libre + largo) - largo
+          const t = porInicio !== +libre.toFixed(3) && porInicio !== libre ? porInicio : porFin
+          item.in = +clamp(t, 0, Math.max(0, est.duracion - largo)).toFixed(3)
+          item.out = +(item.in + largo).toFixed(3)
+          pintar()
+        }
+        const soltar = async () => {
+          window.removeEventListener('pointermove', mover)
+          window.removeEventListener('pointerup', soltar)
+          if (movido) await pista.alEditar?.(item, 'mover', previo)
+          else pista.alElegir?.(item)
+        }
+        window.addEventListener('pointermove', mover)
+        window.addEventListener('pointerup', soltar)
+      }
+    })
+  }
+
   function conectarArrastre () {
+    conectarMovimiento()
     el.querySelectorAll('.tl-manija').forEach(m => {
       m.onpointerdown = (ev) => {
         ev.preventDefault(); ev.stopPropagation()
@@ -105,13 +143,16 @@ export function crearTimeline (elemento, opciones) {
         const pista = est.pistas[Number(bloque.closest('.tl-pista').dataset.pista)]
         const item = pista.items.find(x => String(x.id) === bloque.dataset.item)
         const borde = m.dataset.borde
+        const previo = { in: item.in, out: item.out }
         m.setPointerCapture(ev.pointerId)
         el.classList.add('tl-arrastrando')
 
         const mover = (e) => {
           const t = imantar(clamp(aT(e.clientX), 0, est.duracion))
-          if (borde === 'in') item.in = Math.min(t, item.out - 0.3)
-          else item.out = Math.max(t, item.in + 0.3)
+          const minimo = pista.minimo ?? 0.3
+          if (borde === 'in') item.in = Math.min(t, item.out - minimo)
+          else item.out = Math.max(t, item.in + minimo)
+          pista.alLimitar?.(item, borde, previo)
           pintar()
         }
         const soltar = async (e) => {
@@ -119,7 +160,7 @@ export function crearTimeline (elemento, opciones) {
           el.classList.remove('tl-arrastrando')
           window.removeEventListener('pointermove', mover)
           window.removeEventListener('pointerup', soltar)
-          await pista.alEditar?.(item, borde)
+          await pista.alEditar?.(item, borde, previo)
         }
         window.addEventListener('pointermove', mover)
         window.addEventListener('pointerup', soltar)

@@ -119,6 +119,13 @@ Debajo del player hay una timeline con zoom, forma de onda y una pista por cosa:
 gráficos y comentarios. Los bordes se arrastran y **se imantan a los límites de palabra** de la
 transcripción, para no cortar a media sílaba. Cada arrastre escribe en el JSON correspondiente.
 
+## Música y efectos
+
+Panel debajo de la timeline. **+ Audio** (o soltar el archivo ahí) lo coloca en el segundo actual del
+video. Los bloques se arrastran, se recortan por los bordes y tienen volumen, fundidos, bucle y bajada
+automática cuando alguien habla. Se oye al dar play; **Renderizar con audio** saca el MP4. Para ponerlo
+sobre un clip, el botón **Música** de su tarjeta. Claude edita lo mismo en `audio.json`.
+
 ## Motion graphics
 
 Se pide comentando en un clip con tipo `gráfico`. Claude escribe el HTML animado y lo entrega

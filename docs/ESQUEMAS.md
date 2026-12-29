@@ -596,3 +596,29 @@ El idioma se elige al crear el proyecto (`meta.idioma`: es, en o auto); sin él 
 Los tiempos tapan la palabra completa, con 0.05 s antes y 0.1 s después. Para añadir una palabra a mano
 basta `in` y `out`. Salen con `activo: false` y `revisar` las que caen en silencio (Whisper las ubicó mal o
 las inventó) y las sospechosas: palabras que Whisper suele poner en lugar de una palabrota ("catch that", "shut").
+
+## audio.json  (raíz del proyecto)
+
+Música y efectos. Los sonidos van en `proyectos/<slug>/audio/` y viajan por git (el repo de datos solo
+ignora los audios fuera de esa carpeta). El render sale en `renders/<slug>/audio/`; la imagen se copia.
+
+**Excepción a la regla de los tiempos:** aquí `in` y `out` son segundos de la pieza terminada, no del
+original. La música tiene que sonar seguida aunque el clip lleve cortes. Cada pieza tiene su mezcla:
+
+| base | pieza |
+|---|---|
+| `original` | el video original, con sus pitidos si los tiene al día |
+| `clip:v1__c01` | clip ya renderizado de una entrega |
+| `cortes:v1` | versión cortada de una entrega |
+
+```json
+{ "mezclas": { "clip:v1__c01": { "volumenVideo": 1, "items": [
+  { "id": "a1", "archivo": "base.mp3", "pista": "musica", "in": 0, "out": 32.5, "desde": 4,
+    "volumen": 0.5, "entrada": 0.5, "salida": 1.5, "bajarConVoz": true, "atenuacion": 0.25,
+    "repetir": false, "nota": "entra en el golpe" } ] } } }
+```
+- `pista`: `musica` o `efectos`. `desde`: segundo del archivo donde empieza a sonar.
+- `volumen`, `atenuacion` y `volumenVideo` van de 0 a 1. `atenuacion` multiplica al volumen mientras hay voz.
+- La voz sale de la transcripción, pasada al tiempo de la pieza. Sin transcripción no baja nada.
+- `web/js/mezcla.js` calcula el volumen para la previa y para el render: tocarlo cambia los dos.
+- `npm run golpes -- <audio>` da tempo aproximado, golpes y volumen por segundo, para decidir dónde colocarlo.

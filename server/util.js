@@ -24,6 +24,19 @@ export const escribirJson = (f, datos) => {
   fs.writeFileSync(f, JSON.stringify(datos, null, 2) + '\n', 'utf8')
 }
 
+/** Pasa un render terminado a su sitio. Devuelve el nombre con el que quedo. */
+export async function publicarVideo (temporal, dir, nombre, marca) {
+  let archivo = `${nombre}.mp4`
+  for (let intento = 0; ; intento++) {
+    try { fs.renameSync(temporal, path.join(dir, archivo)); return archivo } catch (e) {
+      // Windows no deja reemplazar un archivo abierto en un reproductor.
+      if (intento >= 5) throw e
+      if (intento === 4) archivo = `${nombre}-${marca.slice(0, 6)}.mp4`
+      else await new Promise(resolve => setTimeout(resolve, 500))
+    }
+  }
+}
+
 export const slugify = (s) => s.toLowerCase().normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-')
   .replace(/^-+|-+$/g, '').slice(0, 60) || 'proyecto'

@@ -9,7 +9,8 @@
     "dev": "node --watch server/index.js",
     "doctor": "node scripts/doctor.js",
     "comparar": "node scripts/comparar.js",
-    "pitidos": "node scripts/pitidos.js"
+    "pitidos": "node scripts/pitidos.js",
+    "golpes": "node scripts/golpes.js"
   },
   "engines": {
     "node": ">=20"

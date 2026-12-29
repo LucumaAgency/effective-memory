@@ -23,6 +23,24 @@
       <div id="tl"></div>
       <div class="reglas"><span id="rActual">0:00</span><span id="rTotal">0:00</span></div>
 
+      <div class="panel" id="panelAudio" style="margin-top:16px">
+        <h2>Música y efectos <span id="audDonde" style="text-transform:none;letter-spacing:0"></span></h2>
+        <div id="audAviso" class="meta"></div>
+        <div id="audCuerpo" style="display:none">
+          <div class="fila" style="align-items:center;flex-wrap:wrap">
+            <button id="btnAudAnadir" title="También puedes soltar los archivos aquí">+ Audio</button>
+            <input type="file" id="audArchivo" multiple accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aif,.aiff" style="display:none">
+            <select id="audSonidos" style="max-width:230px"></select>
+            <label class="meta audVideo">sonido del video <b id="audVideoVer"></b>
+              <input type="range" id="audVideo" min="0" max="1" step="0.01"></label>
+          </div>
+          <div id="tlAudio"></div>
+          <div id="audElegido"></div>
+          <button class="primario" id="btnAudRender" style="width:100%;margin-top:12px">Renderizar con audio</button>
+          <div id="audEstado" class="meta" style="margin-top:9px"></div>
+        </div>
+      </div>
+
       <div class="panel" style="margin-top:16px">
         <h2>Comentar en <span id="tActual" style="color:var(--acento)">0:00</span></h2>
         <div class="fila">

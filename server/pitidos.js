@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { cfg, dirProyecto } from './config.js'
-import { leerJson, escribirJson, correr } from './util.js'
+import { leerJson, escribirJson, correr, publicarVideo } from './util.js'
 import { leerMeta } from './proyectos.js'
 import { dirRenders } from './render.js'
 
@@ -149,15 +149,7 @@ async function render (slug, plan, meta) {
     '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', temporal])
 
   const marca = huella(plan, meta)
-  let archivo = `${slug}.mp4`
-  for (let intento = 0; ; intento++) {
-    try { fs.renameSync(temporal, path.join(dir, archivo)); break } catch (e) {
-      // Windows no deja reemplazar un archivo abierto en un reproductor.
-      if (intento >= 5) throw e
-      if (intento === 4) archivo = `${slug}-${marca.slice(0, 6)}.mp4`
-      else await new Promise(resolve => setTimeout(resolve, 500))
-    }
-  }
+  const archivo = await publicarVideo(temporal, dir, slug, marca)
   escribirJson(archivoSello(slug), { archivo, huella: marca, creado: new Date().toISOString() })
   return path.join(dir, archivo)
 }

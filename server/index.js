@@ -9,6 +9,7 @@ import * as G from './git.js'
 import * as R from './render.js'
 import * as H from './hablantes.js'
 import * as PI from './pitidos.js'
+import * as AU from './audio.js'
 import * as C from './clips.js'
 import * as X from './cortes.js'
 import * as GR from './graficos.js'
@@ -307,6 +308,31 @@ app.post('/api/proyectos/:slug/pitidos/buscar', ok(async (req, res) => {
 app.get('/api/proyectos/:slug/pitidos/video', ok(async (req, res) => {
   const { hecho } = PI.estadoPitidos(req.params.slug)
   servirVideo(req, res, hecho && path.join(PI.dirPitidos(req.params.slug), hecho.archivo))
+}))
+
+// --- musica y efectos ---
+app.get('/api/proyectos/:slug/audio', ok(async (req, res) => {
+  res.json(await AU.estadoAudio(req.params.slug, req.query.base || 'original'))
+}))
+app.put('/api/proyectos/:slug/audio', ok(async (req, res) => {
+  res.json(await AU.guardarAudio(req.params.slug, req.query.base || 'original', req.body || {}))
+}))
+app.post('/api/proyectos/:slug/audio/render', ok(async (req, res) => {
+  res.json(await AU.lanzarAudio(req.params.slug, req.query.base || 'original'))
+}))
+app.get('/api/proyectos/:slug/audio/mezclas', ok(async (req, res) => res.json(AU.listarMezclas(req.params.slug))))
+app.get('/api/proyectos/:slug/audio/video', ok(async (req, res) => {
+  servirVideo(req, res, path.join(AU.dirMezclas(req.params.slug), path.basename(req.query.archivo || '')))
+}))
+app.post('/api/proyectos/:slug/audio/sonidos', ok(async (req, res) => {
+  res.json(await AU.recibirSonido(req.params.slug, String(req.query.nombre || ''), req))
+}))
+app.get('/api/proyectos/:slug/audio/sonidos/:archivo', ok(async (req, res) => {
+  const f = AU.archivoSonido(req.params.slug, req.params.archivo)
+  f ? res.sendFile(path.resolve(f)) : res.status(404).end()
+}))
+app.get('/api/proyectos/:slug/audio/ondas/:archivo', ok(async (req, res) => {
+  res.sendFile(path.resolve(await AU.ondaSonido(req.params.slug, req.params.archivo)))
 }))
 
 app.post('/api/proyectos/:slug/silencios', ok(async (req, res) => {

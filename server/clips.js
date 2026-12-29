@@ -263,7 +263,7 @@ export function lineaDelClip (clip) {
  * La transcripcion con las palabras de los tramos ya en el tiempo del clip.
  * Asi un subtitulo nunca muestra palabras que se cortaron.
  */
-function transcriptDelClip (transcript, linea, ajustes = []) {
+export function transcriptDelClip (transcript, linea, ajustes = []) {
   const palabras = []
   for (const s of transcript.segmentos || []) {
     for (const w0 of s.palabras || []) {

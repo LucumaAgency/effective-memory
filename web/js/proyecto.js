@@ -1,5 +1,6 @@
 import { api, mmss, FASES, escapar } from './comun.js'
 import { crearTimeline } from './timeline.js'
+import { montarAudio } from './audio.js'
 import { montarEscenario, montarGraficos, montarSubtitulos } from './vivo.js'
 
 const $ = (s) => document.querySelector(s)
@@ -76,7 +77,7 @@ function pintarPista () {
   if (!tl) {
     tl = crearTimeline(document.getElementById('tl'), {
       duracion: dur,
-      onda: `/api/proyectos/${encodeURIComponent(slug)}/onda.png`,
+      onda: D.meta?.tieneAudio === false ? null : `/api/proyectos/${encodeURIComponent(slug)}/onda.png`,
       alBuscar: irA
     })
   }
@@ -496,6 +497,7 @@ function pintarClips () {
       <div class="pie">
         <button data-clip="${escapar(c.id)}">Renderizar</button>
         <button data-analizar="${escapar(c.id)}">Analizar salida</button>
+        <button data-audio="${escapar(c.id)}" title="Abre este clip arriba para ponerle música y efectos">Música</button>
       </div>
       <div class="soporte"></div>
       <div class="comentar">
@@ -524,6 +526,14 @@ function pintarClips () {
 
   $('#clips').querySelectorAll('[data-analizar]').forEach(b =>
     b.onclick = () => analizarSalida(b.dataset.analizar, b))
+
+  $('#clips').querySelectorAll('[data-audio]').forEach(b => b.onclick = () => {
+    const fuente = `clip:${entrega.version}__${b.dataset.audio}`
+    if (![...$('#fuente').options].some(o => o.value === fuente)) { alert('Renderiza primero este clip: la música va sobre el clip terminado.'); return }
+    $('#fuente').value = fuente
+    cambiarFuente()
+    $('#fuente').scrollIntoView({ behavior: 'smooth' })
+  })
 
   const comentarClip = async (id) => {
     const campo = document.querySelector(`#clips [data-textoclip="${id}"]`)
@@ -874,6 +884,7 @@ async function seguirClips () {
   clearTimeout(temporizadorClips)
   ultimoEstado = await api(`/api/proyectos/${slug}/clips/estado`)
   aplicarEstadoClips(ultimoEstado)
+  pintarFuentes(ultimasPreviews)
   if (ultimoEstado.fase === 'renderizando') temporizadorClips = setTimeout(seguirClips, 1200)
 }
 
@@ -899,6 +910,22 @@ async function seguirRender () {
 
 let cortesHechos = []
 let ultimasPreviews = []
+let mezclasHechas = []
+const clipsHechos = () => (ultimoEstado.hechos || []).filter(h => h.entrega && h.clave)
+
+const audio = montarAudio({
+  slug,
+  video,
+  // Al terminar se muestra el resultado, salvo que ya se este viendo otra cosa.
+  alTerminar: async (hecho) => {
+    await cargarMezclas()
+    pintarFuentes(ultimasPreviews, `audio:${hecho.archivo}`)
+  },
+})
+async function cargarMezclas () {
+  mezclasHechas = await api(`/api/proyectos/${slug}/audio/mezclas`)
+  pintarFuentes(ultimasPreviews)
+}
 
 function pintarFuentes (renders, autoseleccionar) {
   ultimasPreviews = renders
@@ -906,6 +933,8 @@ function pintarFuentes (renders, autoseleccionar) {
   const actual = sel.value
   sel.innerHTML = '<option value="">Video original</option>' +
     (pitHecho ? '<option value="pitidos">con pitidos</option>' : '') +
+    clipsHechos().map(h => `<option value="clip:${escapar(h.clave)}">clip · ${escapar(h.entrega)} ${escapar(h.id)}</option>`).join('') +
+    mezclasHechas.map(m => `<option value="audio:${escapar(m.archivo)}">con audio · ${escapar(m.archivo)}</option>`).join('') +
     cortesHechos.map(c => `<option value="cortes:${escapar(c.entrega)}">cortado · ${escapar(c.entrega)} (${(c.bytes / 1048576).toFixed(1)} MB)</option>`).join('') +
     renders.map(r => `<option value="${escapar(r.archivo)}">preview · ${escapar(r.archivo)} (${(r.bytes / 1048576).toFixed(1)} MB)</option>`).join('')
   const elegido = autoseleccionar && autoseleccionar !== actual ? autoseleccionar : actual
@@ -919,6 +948,10 @@ function cambiarFuente () {
     ? `/api/proyectos/${encodeURIComponent(slug)}/video`
     : archivo === 'pitidos'
       ? `/api/proyectos/${encodeURIComponent(slug)}/pitidos/video?v=${encodeURIComponent(pitHecho?.creado || '')}`
+    : archivo.startsWith('clip:')
+      ? `/api/proyectos/${encodeURIComponent(slug)}/clips/video?archivo=${encodeURIComponent(archivo.slice(5) + '.mp4')}&v=${clipsHechos().find(h => h.clave === archivo.slice(5))?.bytes || ''}`
+    : archivo.startsWith('audio:')
+      ? `/api/proyectos/${encodeURIComponent(slug)}/audio/video?archivo=${encodeURIComponent(archivo.slice(6))}&v=${encodeURIComponent(mezclasHechas.find(m => m.archivo === archivo.slice(6))?.creado || '')}`
     : archivo.startsWith('cortes:')
       ? `/api/proyectos/${encodeURIComponent(slug)}/cortes/video?archivo=${encodeURIComponent(archivo.slice(7) + '.mp4')}`
       : `/api/proyectos/${encodeURIComponent(slug)}/render/video?archivo=${encodeURIComponent(archivo)}`
@@ -928,8 +961,11 @@ function cambiarFuente () {
   if (t) video.addEventListener('loadedmetadata', () => { video.currentTime = t }, { once: true })
   video.dataset.fuente = nueva
   video.src = nueva
+  audio.ver(archivo, $('#fuente').selectedOptions[0]?.textContent || 'Video original')
   $('#notaFuente').textContent = !archivo ? ''
     : archivo === 'pitidos' ? 'Mismos tiempos que el original.'
+    : archivo.startsWith('clip:') ? 'Clip terminado: la timeline de arriba sigue siendo la del original.'
+    : archivo.startsWith('audio:') ? 'Resultado con música y efectos.'
     : archivo.startsWith('cortes:')
       ? 'Versión cortada: la timeline de arriba sigue siendo la del original.'
       : 'La preview empieza en 0:00 aunque cubra otro tramo del original.'
@@ -952,9 +988,12 @@ video.addEventListener('loadedmetadata', () => {
 async function agregar () {
   const texto = $('#texto').value.trim()
   if (!texto) return
+  // Sobre un clip, el segundo del reproductor se lleva al del original.
+  const [, version, id] = /^clip:(.+?)__(.+)$/.exec($('#fuente').value) || []
+  const clip = id && D.entregas.find(e => e.version === version)?.plan?.clips?.find(c => c.id === id)
   await api(`/api/proyectos/${slug}/comentarios`, {
     method: 'POST',
-    body: JSON.stringify({ t: +video.currentTime.toFixed(2), tipo: $('#tipo').value, texto })
+    body: JSON.stringify({ t: +((clip?.in || 0) + video.currentTime).toFixed(2), tipo: $('#tipo').value, texto, ...(clip ? { clip: id } : {}) })
   })
   $('#texto').value = ''
   cargar()
@@ -981,3 +1020,4 @@ document.addEventListener('keydown', e => {
 cargarReferencias()
 cargarPresets()
 cargar()
+cargarMezclas().catch(() => {})

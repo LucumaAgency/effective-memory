@@ -432,3 +432,15 @@ terminar el ingest (solo si la transcripción es en inglés) y se corrigen en el
 - Whisper suaviza palabrotas ("catch shit" → "catch that", "shut up"): salen como "revisar", sin pitido.
   Lo que no reconoce no se detecta: hay que escuchar cada video una vez.
 - Una lista que ya existe no se pisa al reprocesar; para eso está "Volver a buscar".
+
+## 2026-12-29 · Música y efectos
+
+Pedido de Carlos: poner audio a un video desde una timeline, y que Claude pueda ayudar. Panel "Música y
+efectos" bajo la timeline principal, con su propia timeline. Lógica en `server/audio.js`; esquema en `audio.json`.
+
+- Timeline aparte porque la principal es del original, y un clip con `tramos` dura otra cosa.
+- El volumen (fundidos y bajada con la voz) se escribe como un WAV de 1000 Hz que ffmpeg multiplica por el
+  sonido: una expresión con cientos de tramos no cabe en la línea de comandos de Windows.
+- Se descartó `sidechaincompress`: reacciona a cualquier ruido y la previa no sonaría igual que el render.
+- Probado en Linux (ffmpeg 8) con el reel 3D del skid steer, que no tiene pista de audio, y con un clip
+  con tramos: la música baja 20 dB justo en la voz. Falta confirmarlo en la PC.
